@@ -1,0 +1,18 @@
+{
+  "name": "Memorinhas SYS",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev -w api",
+    "dev:web": "npm run dev -w web",
+    "dev": "concurrently -n API,WEB -c red,white \"npm run dev:api\" \"npm run dev:web\"",
+    "build:api": "npm run build -w api",
+    "build:web": "npm run build -w web",
+    "build": "concurrently --kill-others-on-fail \"npm run build:api\" \"npm run build:web\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
