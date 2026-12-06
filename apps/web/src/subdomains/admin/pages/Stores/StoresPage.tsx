@@ -107,7 +107,7 @@ export function StoresPage() {
             <Select
               value={addKeeperId}
               onChange={(e) => setAddKeeperId(e.target.value)}
-              className="rounded-xl flex-1"              
+              className="rounded flex-1"              
             >
               <option value="">Adicionar conta</option>
               {availableKeepers.map((user) => (

@@ -272,7 +272,7 @@ export function ColorPicker({
               }}
               spellCheck={false}
               placeholder="#8A6240"
-              className="rounded-sm h-10 bg-muted/30 font-mono uppercase"
+              className="rounded h-10 bg-muted/30 font-mono uppercase"
             />
           </div>
 

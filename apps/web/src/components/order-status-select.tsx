@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, PackageCheck, Truck } from 'lucide-react'
+import { ChevronDown, Loader2, PackageCheck, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -119,7 +119,11 @@ export function OrderStatusSelect({
       >
         <CurrentIcon size={13} className="shrink-0" />
         {ORDER_STATUS_LABEL[order.status]}
-        <ChevronDown size={12} className="shrink-0 opacity-70" />
+        {updateStatus.isPending ? (
+          <Loader2 size={12} className="shrink-0 animate-spin" />
+        ) : (
+          <ChevronDown size={12} className="shrink-0 opacity-70" />
+        )}
       </button>
       {open
         ? createPortal(

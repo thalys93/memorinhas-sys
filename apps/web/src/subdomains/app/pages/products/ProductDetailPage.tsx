@@ -13,11 +13,22 @@ import { colorLabelFromHex } from '@/components/color-picker'
 import { cn } from '@/lib/utils'
 import type { Product, ProductAttribute } from '@/types/api'
 
+function priceWithOffer(product: Product) {
+  if (product.discountedValue !== undefined && product.offer) {
+    return Number(product.discountedValue)
+  }
+  return Number(product.value)
+}
+
 function buildCartItemPayload(product: Product) {
+  const hasOffer = Boolean(product.offer)
   return {
     productId: product.id,
     name: product.name,
-    value: Number(product.value),
+    value: priceWithOffer(product),
+    originalValue: hasOffer ? Number(product.value) : undefined,
+    offerName: product.offer?.name ?? null,
+    discountPercent: product.offer?.discountPercent ?? null,
     freight: product.freight,
     isCustomizable: Boolean(product.productType?.isCustomizable),
     customizableSlots: product.customizableSlots,
@@ -148,7 +159,12 @@ export function ProductDetailPage() {
     ? DOMPurify.sanitize(product.description)
     : ''
   const isCustomizable = Boolean(product.productType?.isCustomizable)
-  const priceLabel = `R$ ${Number(product.value).toFixed(2).replace('.', ',')}`
+  const hasOffer =
+    Boolean(product.offer) &&
+    product.discountedValue !== undefined &&
+    Number(product.discountedValue) < Number(product.value)
+  const finalValue = priceWithOffer(product)
+  const priceLabel = `R$ ${finalValue.toFixed(2).replace('.', ',')}`
 
   const handleAdd = () => {
     setStoreId(store.id)
@@ -264,7 +280,24 @@ export function ProductDetailPage() {
                 </section>
               ) : null}
 
-              <div className="rounded-lg bg-muted/70 px-4 py-3">
+              <div className="rounded-lg bg-muted/70 px-4 py-3 space-y-1">
+                {hasOffer ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      {Number(product.offer?.discountPercent ?? 0).toLocaleString(
+                        'pt-BR',
+                        { maximumFractionDigits: 2 },
+                      )}
+                      % OFF
+                    </span>
+                    <span className="text-sm text-muted-foreground line-through">
+                      R$ {Number(product.value).toFixed(2).replace('.', ',')}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {product.offer?.name}
+                    </span>
+                  </div>
+                ) : null}
                 <p className="text-2xl md:text-3xl font-semibold text-primary tracking-tight">
                   {priceLabel}
                 </p>

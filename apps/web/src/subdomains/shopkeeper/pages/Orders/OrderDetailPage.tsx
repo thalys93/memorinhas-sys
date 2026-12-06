@@ -134,7 +134,24 @@ export const OrderDetailPage = () => {
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {item.quantity}× R$ {formatMoney(Number(item.unitValue))}
+                      {item.originalUnitValue &&
+                      Number(item.originalUnitValue) > Number(item.unitValue) ? (
+                        <span className="ml-2 line-through">
+                          R$ {formatMoney(Number(item.originalUnitValue))}
+                        </span>
+                      ) : null}
                     </p>
+                    {item.offerName ? (
+                      <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                        {item.discountPercent != null
+                          ? `${Number(item.discountPercent).toLocaleString(
+                              'pt-BR',
+                              { maximumFractionDigits: 2 },
+                            )}% OFF`
+                          : 'Oferta'}{' '}
+                        · {item.offerName}
+                      </p>
+                    ) : null}
                   </div>
                   <p className="font-medium shrink-0">
                     R${' '}
@@ -148,6 +165,14 @@ export const OrderDetailPage = () => {
                   <span className="text-muted-foreground">Subtotal</span>
                   <span>R$ {formatMoney(Number(order.subtotal))}</span>
                 </div>
+                {Number(order.discountAmount ?? 0) > 0 ? (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                    <span>Desconto</span>
+                    <span>
+                      - R$ {formatMoney(Number(order.discountAmount ?? 0))}
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
                     Frete ({FREIGHT_TYPE_LABEL[order.freightType]})
@@ -220,11 +245,17 @@ export const OrderDetailPage = () => {
                 <Button
                   variant="outline"
                   className="w-full"
-                  disabled={notifyEmail.isPending}
+                  isLoading={notifyEmail.isPending}
                   onClick={handleEmail}
                 >
-                  <Mail size={16} className="mr-2" />
-                  {notifyEmail.isPending ? 'Enviando...' : 'Enviar e-mail'}
+                  {notifyEmail.isPending ? (
+                    'Enviando...'
+                  ) : (
+                    <>
+                      <Mail size={16} className="mr-2" />
+                      Enviar e-mail
+                    </>
+                  )}
                 </Button>
                 <Button
                   variant="outline"

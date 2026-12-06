@@ -15,16 +15,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { authService } from '@/services/auth.service';
-import api from '@/services/api';
-import { useAuthStore } from '@/store/use-auth-store';
-import { resolveRoleNames, hasAnyRole, toAuthUser } from '@/lib/auth-utils';
-import { SHOPKEEPER_ROLES } from '@/types/roles';
-import type { Store } from '@/types/api';
+import { signInToPanel } from '@/lib/panel-session';
+import { resolveApiErrorMessage } from '@/lib/api-error';
 
 export function ShopkeeperLoginPage() {
   const navigate = useNavigate();
-  const setSession = useAuthStore((s) => s.setSession);
-  const setActiveStore = useAuthStore((s) => s.setActiveStore);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -36,24 +31,18 @@ export function ShopkeeperLoginPage() {
     setLoading(true);
     try {
       const { token, userData } = await authService.login(email, password);
-      const roleNames = resolveRoleNames(userData.roles);
-      if (!hasAnyRole(roleNames, SHOPKEEPER_ROLES)) {
-        setError('Esta conta não tem acesso ao painel do lojista.');
+      const result = await signInToPanel('lojista', token, userData);
+
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
-      setSession(token, toAuthUser(userData));
-      try {
-        const { data } = await api.get<{ found: Store }>('/auth/store', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setActiveStore(data.found.id);
-      } catch {
-        setError('Sua conta não está vinculada à loja.');
-        return;
-      }
-      navigate('/lojista');
-    } catch {
-      setError('Email ou senha incorretos.');
+
+      navigate(
+        result.mustChangePassword ? '/lojista/trocar-senha' : '/lojista',
+      );
+    } catch (err) {
+      setError(resolveApiErrorMessage(err, 'Email ou senha incorretos.'));
     } finally {
       setLoading(false);
     }
@@ -84,6 +73,7 @@ export function ShopkeeperLoginPage() {
                 placeholder="seu@email.com"
                 icon={<Mail size={16} />}
                 required
+                className="mt-2"
               />
             </div>
             <div className="space-y-2">
@@ -96,10 +86,20 @@ export function ShopkeeperLoginPage() {
                 placeholder="Sua senha"
                 icon={<Lock size={16} />}
                 required
+                className="mt-2"
               />
             </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => navigate('/lojista/recuperar-senha')}
+                className="text-sm text-primary hover:underline"
+              >
+                Esqueci minha senha
+              </button>
+            </div>
             {error && <p className="text-sm text-destructive text-center">{error}</p>}
-            <Button className="w-full" size="lg" type="submit" disabled={loading}>
+            <Button className="w-full" size="lg" type="submit" isLoading={loading}>
               {loading ? 'Entrando...' : 'Acessar painel'}
             </Button>
           </form>

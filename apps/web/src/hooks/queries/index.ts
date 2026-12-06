@@ -7,10 +7,12 @@ import { userService } from '@/services/user.service';
 import { roleService } from '@/services/role.service';
 import { authService } from '@/services/auth.service';
 import { orderService } from '@/services/order.service';
+import { offerService } from '@/services/offer.service';
 import { useAuthStore } from '@/store/use-auth-store';
 import { env } from '@/constants/env';
 import type {
   AssignKeepersPayload,
+  CreateOfferPayload,
   CreateOrderPayload,
   CreateProductAttributeFieldPayload,
   CreateProductPayload,
@@ -19,6 +21,7 @@ import type {
   CreateUserPayload,
   NotifyOrderPayload,
   PublicProductFilters,
+  UpdateOfferPayload,
   UpdateOrderStatusPayload,
   UpdateProductAttributeFieldPayload,
   UpdateProductPayload,
@@ -47,6 +50,8 @@ export const queryKeys = {
   orders: (page?: number) => ['orders', page] as const,
   ordersSummary: ['orders', 'summary'] as const,
   order: (id: string) => ['orders', 'detail', id] as const,
+  offers: (page?: number) => ['offers', page] as const,
+  offer: (id: string) => ['offers', 'detail', id] as const,
 };
 
 export function usePublicStore(brandUrl = env.storeBrandUrl) {
@@ -186,6 +191,63 @@ export function useDeleteProduct() {
   return useMutation({
     mutationFn: (id: string) => productService.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.products }),
+  });
+}
+
+export function useOffers(page = 1) {
+  return useQuery({
+    queryKey: queryKeys.offers(page),
+    queryFn: () => offerService.list(page),
+  });
+}
+
+export function useOffer(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.offer(id),
+    queryFn: () => offerService.get(id),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+function invalidateOfferCaches(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['offers'] });
+  qc.invalidateQueries({ queryKey: ['products'] });
+  qc.invalidateQueries({ queryKey: ['store'] });
+}
+
+export function useCreateOffer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateOfferPayload) => offerService.create(payload),
+    onSuccess: () => invalidateOfferCaches(qc),
+  });
+}
+
+export function useUpdateOffer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: UpdateOfferPayload;
+    }) => offerService.update(id, payload),
+    onSuccess: (_data, vars) => {
+      invalidateOfferCaches(qc);
+      qc.invalidateQueries({ queryKey: queryKeys.offer(vars.id) });
+    },
+  });
+}
+
+export function useDeleteOffer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => offerService.remove(id),
+    onSuccess: (_data, id) => {
+      invalidateOfferCaches(qc);
+      qc.removeQueries({ queryKey: queryKeys.offer(id) });
+    },
   });
 }
 

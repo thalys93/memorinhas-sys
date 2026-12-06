@@ -102,7 +102,7 @@ export function RichTextEditor({
   return (
     <div
       className={cn(
-        'rounded-xl border border-input bg-muted/30 overflow-hidden',
+        'rounded border border-input bg-muted/30 overflow-hidden',
         disabled && 'opacity-60 pointer-events-none',
       )}
     >

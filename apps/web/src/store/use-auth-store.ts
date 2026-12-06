@@ -7,6 +7,7 @@ interface AuthUser {
   email: string
   roles: string[]
   name?: string
+  mustChangePassword?: boolean
 }
 
 interface AuthState {

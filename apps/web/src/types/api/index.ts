@@ -63,6 +63,14 @@ export interface ProductAttributeField {
   updatedAt?: string;
 }
 
+export interface ProductOffer {
+  id: string;
+  name: string;
+  discountPercent: number;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -71,10 +79,43 @@ export interface Product {
   customizableSlots?: number | null;
   product_imgs: string[];
   freight: boolean;
+  active: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
+  offer?: ProductOffer;
+  discountedValue?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface Offer {
+  id: string;
+  name: string;
+  discountPercent: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  active: boolean;
+  products?: Product[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateOfferPayload {
+  name: string;
+  discountPercent: number;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  active?: boolean;
+  productIds: string[];
+}
+
+export interface UpdateOfferPayload {
+  name?: string;
+  discountPercent?: number;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  active?: boolean;
+  productIds?: string[];
 }
 
 export interface Store {
@@ -103,6 +144,7 @@ export interface User {
   cellphone?: string;
   avatar_url?: string;
   roles?: Role[];
+  mustChangePassword?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -127,7 +169,13 @@ export interface LoginResponse {
     email: string;
     roles: string[] | Role[];
     name?: string;
+    mustChangePassword?: boolean;
   };
+}
+
+export interface ChangePasswordPayload {
+  currentPassword?: string;
+  password: string;
 }
 
 export interface UpdateStorePayload {
@@ -144,6 +192,7 @@ export interface CreateProductPayload {
   customizableSlots?: number;
   product_imgs?: string[];
   freight?: boolean;
+  active?: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
 }
@@ -155,6 +204,7 @@ export interface UpdateProductPayload {
   customizableSlots?: number;
   product_imgs?: string[];
   freight?: boolean;
+  active?: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
 }
@@ -232,6 +282,9 @@ export interface OrderItem {
   id: string;
   quantity: number;
   unitValue: number;
+  originalUnitValue?: number;
+  discountPercent?: number | null;
+  offerName?: string | null;
   freight: boolean;
   customization?: { imageUrls: string[] } | null;
   product?: Product;
@@ -249,6 +302,7 @@ export interface Order {
   freightAmount: number;
   freightType: FreightType;
   subtotal: number;
+  discountAmount?: number;
   total: number;
   items: OrderItem[];
   createdAt: string;

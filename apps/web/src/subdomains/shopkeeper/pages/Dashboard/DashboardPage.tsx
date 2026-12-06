@@ -56,8 +56,8 @@ export const DashboardPage = () => {
             {store?.name ?? 'Sua loja'} — painel de gestão.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-green-600 font-medium text-xs bg-green-50 px-3 py-1 rounded-full border border-green-100">
-          <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+        <div className="flex items-center gap-2 text-green-600 dark:text-white font-medium text-xs bg-green-200 dark:bg-green-600 px-3 py-1 rounded-full select-none">
+          <span className="w-1.5 h-1.5 rounded-full bg-green-500 dark:bg-green-50 animate-pulse" />
           LOJA ONLINE
         </div>
       </div>
@@ -101,7 +101,7 @@ export const DashboardPage = () => {
                 to={to}
                 className="flex items-center gap-3 p-4 rounded-xl border border-border bg-muted/30 transition-colors hover:bg-muted/60 hover:border-primary/30"
               >
-                <div className="w-10 h-10 bg-background rounded-lg flex items-center justify-center text-primary border border-border">
+                <div className="w-10 h-10 bg-background rounded-lg flex items-center justify-center text-primary">
                   <Icon size={18} />
                 </div>
                 <span className="text-sm font-medium">{label}</span>

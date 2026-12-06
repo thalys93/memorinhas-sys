@@ -12,6 +12,7 @@ import {
 import {
   ArrowUpDown,
   Eye,
+  Loader2,
   Mail,
   MessageCircle,
   MoreVertical,
@@ -175,7 +176,11 @@ function OrderActionsMenu({ order }: { order: Order }) {
                 disabled={notifyEmail.isPending}
                 onClick={handleEmail}
               >
-                <Mail size={14} />
+                {notifyEmail.isPending ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Mail size={14} />
+                )}
                 {notifyEmail.isPending ? 'Enviando...' : 'Enviar e-mail'}
               </button>
               <button

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Tag, Power } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   useProductTypes,
   useCreateProductType,
@@ -13,12 +14,14 @@ import {
 import { toast } from '@/lib/toast';
 import type { ProductTypeEntity } from '@/types/api';
 import { Shimmer } from '@shimmer-from-structure/react';
+import { useQueryClient } from '@tanstack/react-query';
 
 export function ProductTypesPage() {
   const { data, isLoading } = useProductTypes();
   const createType = useCreateProductType();
   const updateType = useUpdateProductType();
   const deleteType = useDeleteProductType();
+  const queryClient = useQueryClient();
 
   const [name, setName] = useState('');
   const [isCustomizable, setIsCustomizable] = useState(false);
@@ -42,11 +45,37 @@ export function ProductTypesPage() {
       payload: {
         name: editing.name,
         isCustomizable: editing.isCustomizable,
-        active: editing.active,
       },
     });
     toast('Tipo atualizado');
     setEditing(null);
+  };
+
+  const handleToggleActive = async (type: ProductTypeEntity) => {
+    const newActive = !type.active;
+
+    // Update otimista
+    queryClient.setQueryData(['product-types', 1], (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        items: old.items.map((item: ProductTypeEntity) =>
+          item.id === type.id ? { ...item, active: newActive } : item
+        ),
+      };
+    });
+
+    try {
+      await updateType.mutateAsync({
+        id: type.id,
+        payload: { active: newActive },
+      });
+      toast(type.active ? 'Tipo desativado' : 'Tipo ativado');
+    } catch (error) {
+      // Reverter em caso de erro
+      queryClient.invalidateQueries({ queryKey: ['product-types'] });
+      toast('Erro ao atualizar status');
+    }
   }; 
 
   return (
@@ -68,7 +97,8 @@ export function ProductTypesPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Kit"
-                className="rounded-xl"
+                className="rounded mt-2"
+                icon={<Tag size={16} />}
               />
             </div>
             <label className="flex items-center gap-2 h-10 cursor-pointer">
@@ -80,8 +110,8 @@ export function ProductTypesPage() {
               />
               <span className="text-sm text-muted-foreground">Customizável</span>
             </label>
-            <Button onClick={handleCreate} className="rounded-xl">
-              <Plus size={16} className="mr-2" /> Criar
+            <Button onClick={handleCreate} className="rounded-xl" isLoading={createType.isPending}>
+              {createType.isPending ? "Criando..." : <><Plus size={16} className="mr-2" /> Criar</>}
             </Button>
           </div>
         </Card>
@@ -112,7 +142,11 @@ export function ProductTypesPage() {
                     {type.isCustomizable ? 'Sim' : 'Não'}
                   </td>
                   <td className="px-6 py-4">
-                    {type.active ? 'Ativo' : 'Inativo'}
+                    <Switch
+                      checked={type.active}
+                      onCheckedChange={() => handleToggleActive(type)}
+                      disabled={updateType.isPending}                                            
+                    />
                   </td>
                   <td className="px-6 py-4 text-right space-x-2">
                     <Button
@@ -126,8 +160,9 @@ export function ProductTypesPage() {
                       variant="ghost"
                       size="icon"
                       className="text-destructive"
-                      disabled={!type.active}
+                      disabled={!type.active || deleteType.isPending}
                       onClick={() => deleteType.mutate(type.id)}
+                      isLoading={deleteType.isPending}
                     >
                       <Trash2 size={16} />
                     </Button>
@@ -149,7 +184,8 @@ export function ProductTypesPage() {
                   onChange={(e) =>
                     setEditing({ ...editing, name: e.target.value })
                   }
-                  className="rounded-xl"
+                  className="rounded mt-2"
+                  icon={<Tag size={16} />}
                 />
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
@@ -163,17 +199,6 @@ export function ProductTypesPage() {
                 />
                 <span className="text-sm text-muted-foreground">Customizável</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editing.active}
-                  onChange={(e) =>
-                    setEditing({ ...editing, active: e.target.checked })
-                  }
-                  className="rounded border-input"
-                />
-                <span className="text-sm text-muted-foreground">Ativo</span>
-              </label>
               <div className="flex gap-2 justify-end">
                 <Button
                   variant="outline"
@@ -182,8 +207,8 @@ export function ProductTypesPage() {
                 >
                   Cancelar
                 </Button>
-                <Button onClick={handleUpdate} className="rounded-xl">
-                  Salvar
+                <Button onClick={handleUpdate} className="rounded-xl" isLoading={updateType.isPending}>
+                  {updateType.isPending ? "Salvando..." : "Salvar"}
                 </Button>
               </div>
             </Card>

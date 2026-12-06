@@ -27,12 +27,12 @@ export function UserAvatar({ name, src, className, textClassName }: UserAvatarPr
   return (
     <div
       className={cn(
-        'rounded-full bg-muted flex items-center justify-center text-muted-foreground font-medium',
+        'rounded-full bg-muted flex items-center justify-center text-slate-950 dark:text-muted-foreground font-medium z-50',
         className,
       )}
       aria-label={name ?? 'Avatar'}
     >
-      <span className={cn('text-xs', textClassName)}>{getInitials(name)}</span>
+      <span className={cn('text-xs user-avatar-initials', textClassName)}>{getInitials(name)}</span>
     </div>
   );
 }

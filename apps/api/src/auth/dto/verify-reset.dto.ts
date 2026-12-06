@@ -1,4 +1,4 @@
-import { IsEmail, Matches, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsString, Matches } from 'class-validator';
 import { RegExHelper } from 'src/helpers/regex.helper';
 import { messagesHelper } from 'src/helpers/messages.helper';
 
@@ -8,6 +8,6 @@ export class VerifyResetDto {
   email: string;
 
   @IsString()
-  @MinLength(4)
+  @Matches(/^\d{6}$/, { message: 'api.errors.code' })
   code: string;
 }

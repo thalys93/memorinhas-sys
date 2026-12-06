@@ -1,7 +1,8 @@
-import { CircleDollarSign, Layers } from 'lucide-react'
+import { CircleDollarSign, Images, Layers, Tag } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { RichTextEditor } from '@/components/rich-text-editor'
 import { kitNameFromQuantity } from '@/lib/product-utils'
 import { useActiveProductTypes } from '@/hooks/queries'
@@ -71,13 +72,27 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
+        <div className="space-y-0.5">
+          <Label className="text-sm">Produto ativo</Label>
+          <p className="text-xs text-muted-foreground">
+            Produtos inativos não aparecem na loja para os clientes.
+          </p>
+        </div>
+        <Switch
+          checked={value.active}
+          disabled={disabled}
+          onCheckedChange={(active) => patch({ active })}
+        />
+      </div>
+
       <div className="space-y-2">
         <Label className="text-sm text-muted-foreground">Tipo</Label>
         <Select
           value={value.productTypeId}
           disabled={disabled}
           onChange={(e) => updateType(e.target.value)}
-          className="rounded-xl h-12 bg-card"
+          className="rounded mt-2 h-12 bg-card"
         >
           <option value="">Selecione o tipo</option>
           {types.map((type) => (
@@ -97,7 +112,8 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
           placeholder={
             selectedType?.isCustomizable ? 'Ex: Kit 12 Ímãs Premium' : 'Nome do produto'
           }
-          className="rounded-xl h-12 bg-muted/30"
+          className="rounded mt-2 h-12 bg-muted/30"
+          icon={<Tag size={16} />}
         />
       </div>
 
@@ -113,7 +129,8 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
             disabled={disabled}
             value={value.customizableSlots || ''}
             onChange={(e) => updateSlots(e.target.value)}
-            className="rounded-xl h-12 font-bold bg-muted/30"
+            className="rounded mt-2 h-12 font-bold bg-muted/30"
+            icon={<Images size={16} />}
           />
         </div>
       ) : null}
@@ -123,20 +140,16 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
           <CircleDollarSign size={14} className="text-emerald-500" />
           <Label className="text-sm text-muted-foreground">Preço</Label>
         </div>
-        <div className="relative">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
-            R$
-          </span>
-          <Input
-            type="number"
-            step="0.01"
-            min={0}
-            disabled={disabled}
-            value={value.value}
-            onChange={(e) => patch({ value: parseFloat(e.target.value) || 0 })}
-            className="rounded-xl h-12 pl-12 font-bold bg-muted/30"
-          />
-        </div>
+        <Input
+          type="number"
+          step="0.01"
+          min={0}
+          disabled={disabled}
+          value={value.value}
+          onChange={(e) => patch({ value: parseFloat(e.target.value) || 0 })}
+          className="rounded mt-2 h-12 pl-12 font-bold bg-muted/30"
+          icon={<span className="text-sm font-bold text-muted-foreground">R$</span>}
+        />
       </div>
 
       <div className="space-y-2">

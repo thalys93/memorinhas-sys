@@ -10,6 +10,9 @@ export type CartItem = {
   productId: string;
   name: string;
   value: number;
+  originalValue?: number;
+  offerName?: string | null;
+  discountPercent?: number | null;
   quantity: number;
   freight: boolean;
   isCustomizable: boolean;

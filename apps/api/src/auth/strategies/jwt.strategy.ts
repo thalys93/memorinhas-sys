@@ -14,11 +14,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: string; email: string; roles: Roles[] }) {
+  async validate(payload: {
+    sub: string;
+    email: string;
+    roles: Roles[];
+    mustChangePassword?: boolean;
+  }) {
     return {
       id: payload.sub,
       email: payload.email,
       roles: payload.roles ?? [],
+      mustChangePassword: Boolean(payload.mustChangePassword),
     };
   }
 }

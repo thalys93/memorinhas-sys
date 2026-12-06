@@ -34,6 +34,10 @@ function ShopkeeperPrivateLayout() {
     return <Navigate to="/lojista/login" replace />;
   }
 
+  if (me?.mustChangePassword ?? user.mustChangePassword) {
+    return <Navigate to="/lojista/trocar-senha" replace />;
+  }
+
   const profile = {
     name: me?.name ?? user.name ?? 'Lojista',
     email: me?.email ?? user.email,

@@ -8,6 +8,9 @@ interface ProductCardProps {
   name: string;
   typeName: string;
   price: number;
+  originalPrice?: number;
+  offerName?: string | null;
+  discountPercent?: number | null;
   imageUrl?: string;
   slots?: number | null;
   freight?: boolean;
@@ -19,12 +22,20 @@ function ProductCard({
   name,
   typeName,
   price,
+  originalPrice,
+  offerName,
+  discountPercent,
   imageUrl,
   slots,
   freight,
   to,
   onAdd,
 }: ProductCardProps) {
+  const hasOffer =
+    originalPrice !== undefined &&
+    offerName !== undefined &&
+    Number.isFinite(originalPrice) &&
+    originalPrice > price;
   const [imageBroken, setImageBroken] = useState(false);
   const showImage = !!imageUrl && !imageBroken;
 
@@ -74,7 +85,22 @@ function ProductCard({
         <div className="mb-4" />
       )}
       <div className="mt-auto w-full">
-        <span className="text-card-title text-primary">
+        {hasOffer ? (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              {discountPercent != null
+                ? `${Number(discountPercent).toLocaleString('pt-BR', {
+                    maximumFractionDigits: 2,
+                  })}% OFF`
+                : 'Oferta'}{' '}
+              · {offerName}
+            </p>
+            <span className="text-sm text-muted-foreground line-through">
+              R$ {originalPrice!.toFixed(2).replace('.', ',')}
+            </span>
+          </div>
+        ) : null}
+        <span className="block text-card-title text-primary">
           R$ {price.toFixed(2).replace('.', ',')}
         </span>
         {onAdd ? (

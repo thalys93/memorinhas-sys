@@ -8,6 +8,7 @@ export type ProductFormState = {
   productTypeId: string
   product_imgs: string[]
   freight: boolean
+  active: boolean
   customizableSlots: number
   description: string
   attributes: ProductAttribute[]
@@ -22,6 +23,7 @@ export function productToFormState(product: Product): ProductFormState {
     productTypeId: product.productType?.id ?? '',
     product_imgs: product.product_imgs ?? [],
     freight: Boolean(product.freight),
+    active: product.active ?? true,
     customizableSlots: product.customizableSlots ?? 0,
     description: product.description ?? '',
     attributes: product.attributes ?? [],
@@ -39,6 +41,7 @@ export function emptyProductFormState(
     productTypeId: defaultType?.id ?? '',
     product_imgs: [],
     freight: false,
+    active: true,
     customizableSlots: 0,
     description: '',
     attributes: [],

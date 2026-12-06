@@ -29,6 +29,27 @@ export class OrderItem {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   unitValue: number;
 
+  @Column({
+    name: 'original_unit_value',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    default: 0,
+  })
+  originalUnitValue: number;
+
+  @Column({
+    name: 'discount_percent',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+  })
+  discountPercent: number | null;
+
+  @Column({ name: 'offer_name', type: 'varchar', length: 120, nullable: true })
+  offerName: string | null;
+
   @Column({ type: 'boolean', default: false })
   freight: boolean;
 

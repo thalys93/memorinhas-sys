@@ -11,6 +11,8 @@ import { AuthUser } from 'src/auth/interfaces/auth-user.interface';
 import { FulfillmentMode } from 'src/enums/FulfillmentMode';
 import { OrderStatus } from 'src/enums/OrderStatus';
 import { MailService, OrderMailPayload } from 'src/mail/mail.service';
+import { applyDiscount, roundMoney } from 'src/helpers/offer-pricing';
+import { OfferService } from 'src/offer/offer.service';
 import { Product } from 'src/product/entities/product.entity';
 import { StoreService } from 'src/store/store.service';
 import { DEFAULT_PAYMENT_METHODS } from 'src/store/interfaces/store-settings.interface';
@@ -33,6 +35,7 @@ export class OrderService {
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
     private readonly storeService: StoreService,
+    private readonly offerService: OfferService,
     private readonly mailService: MailService,
   ) {}
 
@@ -61,15 +64,33 @@ export class OrderService {
       if (product.store.id !== store.id) {
         throw new BadRequestException('api.order.product.store.mismatch');
       }
+
+      if (!product.active) {
+        throw new BadRequestException('api.product.inactive');
+      }
     }
 
     const productById = new Map(products.map((p) => [p.id, p]));
+    const offersByProduct = await this.offerService.findApplicableOffers(
+      store.id,
+      productIds,
+    );
     let subtotal = 0;
+    let discountAmount = 0;
     let allFree = true;
 
     const orderItems = dto.items.map((item) => {
       const product = productById.get(item.productId)!;
-      const unitValue = Number(product.value);
+      const originalUnitValue = Number(product.value);
+      const offer = offersByProduct.get(product.id);
+      const discountPercent = offer ? Number(offer.discountPercent) : null;
+      const unitValue =
+        offer !== undefined
+          ? applyDiscount(originalUnitValue, discountPercent!)
+          : originalUnitValue;
+
+      discountAmount +=
+        (originalUnitValue - unitValue) * item.quantity;
       subtotal += unitValue * item.quantity;
       if (!product.freight) allFree = false;
 
@@ -77,6 +98,9 @@ export class OrderService {
         product,
         quantity: item.quantity,
         unitValue,
+        originalUnitValue,
+        discountPercent,
+        offerName: offer?.name ?? null,
         freight: product.freight,
         customization: item.customization?.imageUrls?.length
           ? { imageUrls: item.customization.imageUrls }
@@ -104,7 +128,8 @@ export class OrderService {
       freightAmount: freight.amount,
       freightType: freight.type,
       subtotal,
-      total: subtotal + freight.amount,
+      discountAmount: roundMoney(discountAmount),
+      total: roundMoney(subtotal + freight.amount),
       items: orderItems,
     });
 

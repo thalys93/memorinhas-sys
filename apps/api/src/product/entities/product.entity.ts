@@ -35,6 +35,9 @@ export class Product {
   @Column({ type: 'boolean', default: false })
   freight: boolean;
 
+  @Column({ type: 'boolean', default: true })
+  active: boolean;
+
   @Column({ type: 'text', nullable: true })
   description: string | null;
 

@@ -9,6 +9,7 @@ import { User } from './entities/user.entity';
 import { IPaginationOptions, paginate } from 'nestjs-typeorm-paginate';
 import { AuthUser } from 'src/auth/interfaces/auth-user.interface';
 import { generatePass } from 'src/helpers/generateToken';
+import { hashSync } from 'bcrypt';
 import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
@@ -28,7 +29,9 @@ export class UserService {
     const queryBuilder = this.usersRepository.createQueryBuilder('user');
     queryBuilder.leftJoinAndSelect('user.roles', 'roles');
     queryBuilder.orderBy('user.name', 'ASC');
-    return paginate<User>(queryBuilder, options);
+    const result = await paginate<User>(queryBuilder, options);
+    result.items.forEach((user) => this.stripSensitiveFields(user));
+    return result;
   }
 
   async resolveRoles(roleNames?: string[]): Promise<Role[]> {
@@ -49,7 +52,7 @@ export class UserService {
 
   async create(createUserDto: CreateUserDto) {
     const roles = await this.resolveRoles(createUserDto.roles);
-    const plainPassword = createUserDto.password ?? generatePass();
+    const plainPassword = createUserDto.password ?? generatePass(6);
 
     const user = this.usersRepository.create({
       name: createUserDto.name,
@@ -58,13 +61,14 @@ export class UserService {
       recoverToken: createUserDto.recoverToken,
       avatar_url: createUserDto.avatar_url,
       roles,
+      mustChangePassword: true,
       settings: createUserDto.settings ?? {},
     });
 
     await this.usersRepository.save(user);
     await this.emailService.sendWelcomeMail(user.email, plainPassword);
 
-    delete user.password;
+    this.stripSensitiveFields(user);
     return { message: 'api.user.created', user };
   }
 
@@ -97,10 +101,13 @@ export class UserService {
       throw new NotFoundException('api.user.not.found');
     }
 
-    delete user.password;
+    this.stripSensitiveFields(user);
     return { found: user };
   }
 
+  /**
+   * Retorna o usuário com o hash da senha. Uso interno apenas (login/verificação).
+   */
   async findByEmail(email: string) {
     try {
       return await this.usersRepository.findOneOrFail({
@@ -145,19 +152,50 @@ export class UserService {
     }
 
     await this.usersRepository.save(user);
-    delete user.password;
+    this.stripSensitiveFields(user);
     return { message: 'api.user.updated', user };
   }
 
-  async updateToken(id: string, token: string) {
+  async setResetCode(id: string, tokenHash: string, expiresAt: Date) {
+    await this.usersRepository.update(id, {
+      recoverToken: tokenHash,
+      recoverTokenExpiresAt: expiresAt,
+      recoverTokenAttempts: 0,
+    });
+    return { message: 'api.user.token.updated', userId: id };
+  }
+
+  async incrementResetAttempts(id: string, attempts: number) {
+    await this.usersRepository.update(id, { recoverTokenAttempts: attempts });
+    return { message: 'api.user.token.updated', userId: id };
+  }
+
+  async clearResetCode(id: string) {
+    await this.usersRepository.update(id, {
+      recoverToken: null,
+      recoverTokenExpiresAt: null,
+      recoverTokenAttempts: 0,
+    });
+    return { message: 'api.user.token.updated', userId: id };
+  }
+
+  async updatePassword(id: string, newPassword: string) {
     const user = await this.usersRepository.findOne({ where: { id } });
     if (!user) {
       throw new NotFoundException('api.user.not.found');
     }
 
-    user.recoverToken = token;
-    await this.usersRepository.update(id, { recoverToken: token });
-    return { message: 'api.user.token.updated', user };
+    const hashed = hashSync(newPassword, 10);
+
+    await this.usersRepository.update(id, {
+      password: hashed,
+      recoverToken: null,
+      recoverTokenExpiresAt: null,
+      recoverTokenAttempts: 0,
+      mustChangePassword: false,
+    });
+
+    return { message: 'api.user.password.updated', userId: id };
   }
 
   async remove(id: string) {
@@ -170,19 +208,11 @@ export class UserService {
     return { message: 'api.user.deleted', userID: id };
   }
 
-  async updatePasswordByEmail(email: string, newPassword: string) {
-    const user = await this.usersRepository.findOne({ where: { email } });
-    if (!user) {
-      throw new NotFoundException('api.user.email.not_found');
-    }
-    const { hashSync } = await import('bcrypt');
-    const hashed = hashSync(newPassword, 10);
-
-    await this.usersRepository.update(user.id, {
-      password: hashed,
-      recoverToken: null,
-    });
-
-    return { message: 'api.user.password.updated', userId: user.id };
+  private stripSensitiveFields(user: User) {
+    delete user.password;
+    delete user.recoverToken;
+    delete user.recoverTokenExpiresAt;
+    delete user.recoverTokenAttempts;
+    return user;
   }
 }

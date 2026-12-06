@@ -10,6 +10,7 @@ import AdminPrivateLayout from '@/layouts/admin-private-layout';
 import { DashboardPage } from '@/subdomains/shopkeeper/pages/Dashboard/DashboardPage';
 import { ProductsPage } from '@/subdomains/shopkeeper/pages/Products/ProductsPage';
 import { ProductFormPage } from '@/subdomains/shopkeeper/pages/Products/ProductFormPage';
+import { OffersPage } from '@/subdomains/shopkeeper/pages/Offers/OffersPage';
 import { ShippingPage } from '@/subdomains/shopkeeper/pages/Shipping/ShippingPage';
 import { ProfilePage } from '@/subdomains/shopkeeper/pages/Profile/ProfilePage';
 import { StorePage } from '@/subdomains/shopkeeper/pages/Store/StorePage';
@@ -17,6 +18,14 @@ import { OrdersPage } from '@/subdomains/shopkeeper/pages/Orders/OrdersPage';
 import { OrderDetailPage } from '@/subdomains/shopkeeper/pages/Orders/OrderDetailPage';
 import { ShopkeeperLoginPage } from '@/subdomains/shopkeeper/pages/Login/ShopkeeperLoginPage';
 import { AdminLoginPage } from '@/subdomains/admin/pages/Login/AdminLoginPage';
+import {
+  ShopkeeperRecoverPasswordPage,
+  AdminRecoverPasswordPage,
+} from '@/subdomains/shared/pages/RecoverPasswordPage';
+import {
+  ShopkeeperChangePasswordPage,
+  AdminChangePasswordPage,
+} from '@/subdomains/shared/pages/ChangePasswordPage';
 import { AdminDashboardPage } from '@/subdomains/admin/pages/Dashboard/AdminDashboardPage';
 import { StoresPage } from '@/subdomains/admin/pages/Stores/StoresPage';
 import { UsersPage } from '@/subdomains/admin/pages/Users/UsersPage';
@@ -41,7 +50,11 @@ export const PublicRoutes: RoutesGroup = {
 
 export const ShopkeeperRoutes: RoutesGroup = {
   prefix: 'lojista',
-  public: [{ path: 'login', element: ShopkeeperLoginPage }],
+  public: [
+    { path: 'login', element: ShopkeeperLoginPage },
+    { path: 'recuperar-senha', element: ShopkeeperRecoverPasswordPage },
+    { path: 'trocar-senha', element: ShopkeeperChangePasswordPage },
+  ],
   private: [
     { path: '', element: DashboardPage },
     { path: 'pedidos', element: OrdersPage },
@@ -49,6 +62,7 @@ export const ShopkeeperRoutes: RoutesGroup = {
     { path: 'produtos', element: ProductsPage },
     { path: 'produtos/novo', element: ProductFormPage },
     { path: 'produtos/:id', element: ProductFormPage },
+    { path: 'ofertas', element: OffersPage },
     { path: 'entrega', element: ShippingPage },
     { path: 'loja', element: StorePage },
     { path: 'perfil', element: ProfilePage },
@@ -58,7 +72,11 @@ export const ShopkeeperRoutes: RoutesGroup = {
 
 export const AdminRoutes: RoutesGroup = {
   prefix: 'admin',
-  public: [{ path: 'login', element: AdminLoginPage }],
+  public: [
+    { path: 'login', element: AdminLoginPage },
+    { path: 'recuperar-senha', element: AdminRecoverPasswordPage },
+    { path: 'trocar-senha', element: AdminChangePasswordPage },
+  ],
   private: [
     { path: '', element: AdminDashboardPage },
     { path: 'loja', element: StoresPage },

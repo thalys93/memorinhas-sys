@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Trash2, X } from 'lucide-react'
+import { Hash, Plus, Tag, Trash2, Type, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -143,7 +143,8 @@ export function ProductAttributesField({
                     onChange={(e) =>
                       updateRow(index, { label: e.target.value })
                     }
-                    className="rounded-xl h-11 bg-muted/30"
+                    className="rounded h-11 bg-muted/30"
+                    icon={<Tag size={16} />}
                   />
                 ) : (
                   <p className="grow text-sm font-medium text-foreground pt-2.5">
@@ -173,7 +174,8 @@ export function ProductAttributesField({
                   onChange={(e) =>
                     updateRow(index, { value: e.target.value })
                   }
-                  className="rounded-xl h-11 bg-muted/30"
+                  className="rounded h-11 bg-muted/30"
+                  icon={<Type size={16} />}
                 />
               ) : null}
 
@@ -188,7 +190,8 @@ export function ProductAttributesField({
                         e.target.value === '' ? 0 : Number(e.target.value),
                     })
                   }
-                  className="rounded-xl h-11 bg-muted/30"
+                  className="rounded h-11 bg-muted/30"
+                  icon={<Hash size={16} />}
                 />
               ) : null}
 
@@ -337,7 +340,7 @@ export function ProductAttributesField({
                 onChange={(e) => {
                   if (e.target.value) chooseField(e.target.value)
                 }}
-                className="rounded-xl h-11 bg-card grow"
+                className="rounded h-11 bg-card grow"
               >
                 <option value="">Escolher campo</option>
                 {availableFields.map((field) => (

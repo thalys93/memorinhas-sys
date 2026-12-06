@@ -31,6 +31,7 @@ import { isStorageKey, resolveStorageUrl, uploadToStorage } from '@/lib/storage-
 import { storageService } from '@/services/storage.service';
 import { toast } from '@/lib/toast';
 import { getInitials } from '@/lib/user-display';
+import { ChangePasswordForm } from '@/subdomains/shared/components/ChangePasswordForm';
 
 function AdminPrivateLayout() {
   const navigate = useNavigate();
@@ -51,6 +52,7 @@ function AdminPrivateLayout() {
   const [avatarBroken, setAvatarBroken] = useState(false);
   const [avatarVersion, setAvatarVersion] = useState<string | number>('');
   const [saving, setSaving] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -65,6 +67,10 @@ function AdminPrivateLayout() {
   const roleNames = resolveRoleNames(me?.roles ?? user.roles);
   if (!hasAnyRole(roleNames, ADMIN_ROLES)) {
     return <Navigate to="/admin/login" replace />;
+  }
+
+  if (me?.mustChangePassword ?? user.mustChangePassword) {
+    return <Navigate to="/admin/trocar-senha" replace />;
   }
 
   const profile = {
@@ -100,6 +106,7 @@ function AdminPrivateLayout() {
     setAvatarVersion(me?.updated_at ?? '');
     setPendingFile(null);
     setAvatarBroken(false);
+    setShowPasswordForm(false);
     if (localPreviewUrl) {
       URL.revokeObjectURL(localPreviewUrl);
       setLocalPreviewUrl('');
@@ -197,13 +204,12 @@ function AdminPrivateLayout() {
         ))}
       </nav>
 
-      <div className="pt-8 border-t space-y-2">
-        <ThemeToggle layout="row" isCollapsed={isCollapsed} scope="panel" />
+      <div className="pt-8 border-t space-y-2">        
         <button
           type="button"
           onClick={openProfileEdit}
           className={cn(
-            'w-full flex items-center gap-3 p-3 mb-2 rounded-lg bg-primary hover:bg-secondary/70 transition-colors text-left',
+            'w-full flex items-center gap-3 p-3 mb-2 rounded-lg bg-[color:var(--primary)] dark:bg-primary/40 hover:bg-secondary/70 transition-colors text-left',
             isCollapsed && 'justify-center',
           )}
         >
@@ -219,10 +225,11 @@ function AdminPrivateLayout() {
               isCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100',
             )}
           >
-            <p className="text-label text-foreground truncate">{profile.name}</p>
-            <p className="text-label font-normal text-muted-foreground">Admin</p>
+            <p className="text-label text-muted dark:text-foreground truncate">{profile.name}</p>
+            <p className="text-label font-light text-muted/70 dark:text-muted-foreground">{profile.email}</p>
           </div>
         </button>
+        <ThemeToggle layout="row" isCollapsed={isCollapsed} scope="panel" />
         <Button
           variant="ghost"
           onClick={handleLogout}
@@ -338,7 +345,7 @@ function AdminPrivateLayout() {
               <Input
                 value={profileEdit.name}
                 onChange={(e) => setProfileEdit({ ...profileEdit, name: e.target.value })}
-                className="rounded-xl"
+                className="rounded mt-2"
               />
             </div>
             <div className="space-y-2">
@@ -347,8 +354,20 @@ function AdminPrivateLayout() {
                 type="email"
                 value={profileEdit.email}
                 onChange={(e) => setProfileEdit({ ...profileEdit, email: e.target.value })}
-                className="rounded-xl"
+                className="rounded mt-2"
               />
+            </div>
+            <div className="pt-4 border-t space-y-4">
+              <button
+                type="button"
+                onClick={() => setShowPasswordForm((value) => !value)}
+                className="text-sm text-primary hover:underline"
+              >
+                {showPasswordForm ? 'Ocultar alteração de senha' : 'Alterar senha'}
+              </button>
+              {showPasswordForm ? (
+                <ChangePasswordForm requireCurrent submitLabel="Alterar senha" />
+              ) : null}
             </div>
             <div className="flex gap-2 justify-end">
               <Button

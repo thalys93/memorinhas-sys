@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import ProductCard from '@/components/product-card';
+import { usePublicProducts } from '@/hooks/queries';
 import { resolveStorageUrl } from '@/lib/storage-upload';
 import { useCartStore } from '@/store/use-cart-store';
 import type { Product, Store } from '@/types/api';
@@ -9,7 +10,8 @@ interface ProductsProps {
 }
 
 export const LandingProducts = ({ store }: ProductsProps) => {
-  const products = (store.products ?? []).slice(0, 4);
+  const { data } = usePublicProducts({ page: 1, limit: 4 });
+  const products = data?.items ?? [];
   const regions = store.settings?.shipping?.regions ?? '';
   const addItem = useCartStore((s) => s.addItem);
   const setStoreId = useCartStore((s) => s.setStoreId);
@@ -18,10 +20,14 @@ export const LandingProducts = ({ store }: ProductsProps) => {
 
   const handleAdd = (product: Product) => {
     setStoreId(store.id);
+    const hasOffer = Boolean(product.offer);
     addItem({
       productId: product.id,
       name: product.name,
-      value: Number(product.value),
+      value: product.discountedValue ?? Number(product.value),
+      originalValue: hasOffer ? Number(product.value) : undefined,
+      offerName: product.offer?.name ?? null,
+      discountPercent: product.offer?.discountPercent ?? null,
       freight: product.freight,
       isCustomizable: Boolean(product.productType?.isCustomizable),
       customizableSlots: product.customizableSlots,
@@ -50,7 +56,12 @@ export const LandingProducts = ({ store }: ProductsProps) => {
               key={product.id}
               name={product.name}
               typeName={product.productType?.name ?? ''}
-              price={Number(product.value)}
+              price={product.discountedValue ?? Number(product.value)}
+              originalPrice={
+                product.offer ? Number(product.value) : undefined
+              }
+              offerName={product.offer?.name}
+              discountPercent={product.offer?.discountPercent}
               imageUrl={resolveStorageUrl(product.product_imgs?.[0])}
               slots={product.customizableSlots}
               freight={product.freight}

@@ -85,6 +85,14 @@ export class CreateProductDto {
   freight?: boolean;
 
   @ApiPropertyOptional({
+    example: true,
+    description: 'Produto ativo (visível para clientes)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
+  @ApiPropertyOptional({
     example: '<p>Ímãs personalizados com suas fotos.</p>',
   })
   @IsOptional()

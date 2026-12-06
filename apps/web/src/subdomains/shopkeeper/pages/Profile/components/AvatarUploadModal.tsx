@@ -190,9 +190,18 @@ export function AvatarUploadModal({
             <Button type="button" variant="outline" disabled={saving} onClick={requestClose}>
               Cancelar
             </Button>
-            <Button type="button" disabled={!pendingFile || saving} onClick={handleSave}>
-              <Save size={16} className="mr-2" />
-              {saving ? 'Salvando...' : 'Salvar'}
+            <Button
+              type="button"
+              disabled={!pendingFile}
+              isLoading={saving}
+              onClick={handleSave}
+            >
+              {saving ? 'Salvando...' : (
+                <>
+                  <Save size={16} className="mr-2" />
+                  Salvar
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

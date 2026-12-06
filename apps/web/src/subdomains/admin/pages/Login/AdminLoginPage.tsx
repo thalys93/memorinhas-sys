@@ -15,13 +15,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { authService } from '@/services/auth.service';
-import { useAuthStore } from '@/store/use-auth-store';
-import { resolveRoleNames, hasAnyRole, toAuthUser } from '@/lib/auth-utils';
-import { ADMIN_ROLES } from '@/types/roles';
+import { signInToPanel } from '@/lib/panel-session';
+import { resolveApiErrorMessage } from '@/lib/api-error';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
-  const setSession = useAuthStore((s) => s.setSession);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -33,15 +31,16 @@ export function AdminLoginPage() {
     setLoading(true);
     try {
       const { token, userData } = await authService.login(email, password);
-      const roleNames = resolveRoleNames(userData.roles);
-      if (!hasAnyRole(roleNames, ADMIN_ROLES)) {
-        setError('Esta conta não tem acesso ao painel administrativo.');
+      const result = await signInToPanel('admin', token, userData);
+
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
-      setSession(token, toAuthUser(userData));
-      navigate('/admin');
-    } catch {
-      setError('Email ou senha incorretos.');
+
+      navigate(result.mustChangePassword ? '/admin/trocar-senha' : '/admin');
+    } catch (err) {
+      setError(resolveApiErrorMessage(err, 'Email ou senha incorretos.'));
     } finally {
       setLoading(false);
     }
@@ -76,6 +75,7 @@ export function AdminLoginPage() {
                 placeholder="admin@memorinhas.com.br"
                 icon={<Mail size={16} />}
                 required
+                className="mt-2"
               />
             </div>
             <div className="space-y-2">
@@ -88,10 +88,20 @@ export function AdminLoginPage() {
                 placeholder="Sua senha"
                 icon={<Lock size={16} />}
                 required
+                className="mt-2"
               />
             </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => navigate('/admin/recuperar-senha')}
+                className="text-sm text-primary hover:underline"
+              >
+                Esqueci minha senha
+              </button>
+            </div>
             {error && <p className="text-sm text-destructive text-center">{error}</p>}
-            <Button className="w-full" size="lg" type="submit" disabled={loading}>
+            <Button className="w-full" size="lg" type="submit" isLoading={loading}>
               {loading ? 'Entrando...' : 'Acessar plataforma'}
             </Button>
           </form>

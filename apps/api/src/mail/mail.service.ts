@@ -241,12 +241,13 @@ export class MailService {
   }
 
   async sendWelcomeMail(to: string, password: string) {
+    const frontendUrl = appConfig.frontendUrl.replace(/\/+$/, '');
     const html = this.renderWithLayout(
       'welcome-user.hbs',
       {
         email: to,
         password,
-        loginUrl: appConfig.frontendUrl,
+        loginUrl: `${frontendUrl}/lojista/login`,
       },
       'Boas-vindas',
     );

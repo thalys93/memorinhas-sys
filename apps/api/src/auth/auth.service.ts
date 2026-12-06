@@ -1,11 +1,12 @@
 import {
-  HttpException,
+  BadRequestException,
   Injectable,
   Logger,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { compareSync } from 'bcrypt';
+import { compareSync, hashSync } from 'bcrypt';
 import { UserService } from '../user/user.service';
 import { loginDto } from './dto/login.dto';
 import { AuthUser } from './interfaces/auth-user.interface';
@@ -13,6 +14,9 @@ import { MailService } from '../mail/mail.service';
 import { generatePass } from '../helpers/generateToken';
 import { User } from '../user/entities/user.entity';
 import { resolveUserRoles } from '../helpers/utils';
+
+const RESET_CODE_TTL_MINUTES = 15;
+const MAX_RESET_ATTEMPTS = 5;
 
 @Injectable()
 export class AuthService {
@@ -26,29 +30,9 @@ export class AuthService {
 
   async login(user: User, Login: loginDto) {
     this.logger.log('Realizando Login...');
-    const roleNames = resolveUserRoles(user.roles);
-    if (!roleNames.length) {
-      this.logger.warn('Cargos do usuário não definidos');
-      throw new UnauthorizedException('api.user.role.not.defined');
-    }
-
-    const payload = {
-      sub: user.id,
-      email: Login.email,
-      name: user.name,
-      roles: roleNames,
-    };
-
+    const session = this.buildSession(user, Login.email);
     this.logger.log('Login realizado com sucesso!!');
-    return {
-      token: this.jwtService.sign(payload),
-      userData: {
-        id: user.id,
-        email: Login.email,
-        name: user.name,
-        roles: roleNames,
-      },
-    };
+    return session;
   }
 
   async me(user: AuthUser) {
@@ -65,9 +49,12 @@ export class AuthService {
       return null;
     }
 
-    if (!user.password && password === '') {
-      this.logger.log('Login social efetuado com sucesso!!');
-      return user;
+    if (!user.password) {
+      if (password === '') {
+        this.logger.log('Login social efetuado com sucesso!!');
+        return user;
+      }
+      return null;
     }
 
     const isPassWordValid = compareSync(password, user.password);
@@ -77,40 +64,141 @@ export class AuthService {
     return user;
   }
 
-  async checkToken(token: string, email: string) {
-    const user = await this.userService.findByEmail(email);
-    this.logger.log('Verificando Token...');
-    if (user.recoverToken === token) {
-      this.logger.log('Token Valido');
-      return { message: 'api.user.token.valid', statusCode: 200 };
-    } else {
-      this.logger.log('Token Inválido');
-      return new HttpException({ message: 'api.user.token.invalid' }, 401);
-    }
-  }
-
   async requestPasswordReset(email: string) {
-    const user = await this.userService.findByEmail(email);
-    const code = generatePass();
+    const user = await this.userService.findByEmail(email).catch(() => null);
+
+    // Resposta genérica: não revela se o e-mail está cadastrado.
+    if (!user) {
+      return { message: 'api.password.reset.email.sent' };
+    }
+
+    const code = generatePass(6);
+    const codeHash = hashSync(code, 10);
+    const expiresAt = new Date(
+      Date.now() + RESET_CODE_TTL_MINUTES * 60 * 1000,
+    );
+
     await this.mailService.sendPasswordResetMail(email, code);
-    await this.userService.updateToken(user.id, code);
+    await this.userService.setResetCode(user.id, codeHash, expiresAt);
+
     return { message: 'api.password.reset.email.sent' };
   }
 
   async verifyResetCode(email: string, code: string) {
-    const result = await this.checkToken(code, email);
-    if (result instanceof HttpException) throw result;
-    return { message: 'api.password.reset.code.valid' };
-  }
+    const user = await this.getUserWithValidResetCode(email);
+    const isValid = compareSync(code, user.recoverToken as string);
 
-  async resetPassword(email: string, password: string) {
-    const user = await this.userService.findByEmail(email);
-    if (!user.recoverToken) {
+    if (!isValid) {
+      await this.registerInvalidResetAttempt(user);
       throw new UnauthorizedException('api.user.token.invalid');
     }
 
-    await this.userService.updatePasswordByEmail(email, password);
-    await this.userService.updateToken(user.id, null as any);
-    return { message: 'api.password.reset.success' };
+    return { message: 'api.password.reset.code.valid' };
+  }
+
+  async resetPassword(email: string, code: string, password: string) {
+    const user = await this.getUserWithValidResetCode(email);
+    const isValid = compareSync(code, user.recoverToken as string);
+
+    if (!isValid) {
+      await this.registerInvalidResetAttempt(user);
+      throw new UnauthorizedException('api.user.token.invalid');
+    }
+
+    await this.userService.updatePassword(user.id, password);
+    user.mustChangePassword = false;
+
+    this.logger.log('Senha redefinida com sucesso!!');
+    return this.buildSession(user, email);
+  }
+
+  async changePassword(
+    authUser: AuthUser,
+    currentPassword: string | undefined,
+    newPassword: string,
+  ) {
+    const user = await this.userService.findByIdWithRoles(authUser.id);
+    if (!user) {
+      throw new NotFoundException('api.user.not.found');
+    }
+
+    if (!user.mustChangePassword) {
+      if (
+        !currentPassword ||
+        !user.password ||
+        !compareSync(currentPassword, user.password)
+      ) {
+        throw new UnauthorizedException('api.password.current.invalid');
+      }
+
+      if (compareSync(newPassword, user.password)) {
+        throw new BadRequestException('api.password.same');
+      }
+    }
+
+    await this.userService.updatePassword(user.id, newPassword);
+    user.mustChangePassword = false;
+
+    this.logger.log('Senha alterada com sucesso!!');
+    return this.buildSession(user, user.email);
+  }
+
+  private buildSession(user: User, email: string) {
+    const roleNames = resolveUserRoles(user.roles);
+    if (!roleNames.length) {
+      this.logger.warn('Cargos do usuário não definidos');
+      throw new UnauthorizedException('api.user.role.not.defined');
+    }
+
+    const mustChangePassword = Boolean(user.mustChangePassword);
+
+    const payload = {
+      sub: user.id,
+      email,
+      name: user.name,
+      roles: roleNames,
+      mustChangePassword,
+    };
+
+    return {
+      token: this.jwtService.sign(payload),
+      userData: {
+        id: user.id,
+        email,
+        name: user.name,
+        roles: roleNames,
+        mustChangePassword,
+      },
+    };
+  }
+
+  private async getUserWithValidResetCode(email: string) {
+    const user = await this.userService.findByEmail(email);
+
+    if (!user.recoverToken || !user.recoverTokenExpiresAt) {
+      throw new UnauthorizedException('api.user.token.invalid');
+    }
+
+    const expiresAt = new Date(user.recoverTokenExpiresAt).getTime();
+    if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) {
+      await this.userService.clearResetCode(user.id);
+      throw new UnauthorizedException('api.user.token.expired');
+    }
+
+    return user;
+  }
+
+  private async registerInvalidResetAttempt(user: User) {
+    const attempts = (user.recoverTokenAttempts ?? 0) + 1;
+
+    if (attempts >= MAX_RESET_ATTEMPTS) {
+      await this.userService.clearResetCode(user.id);
+      this.logger.warn(
+        `Código de recuperação bloqueado por excesso de tentativas: ${user.email}`,
+      );
+      return;
+    }
+
+    await this.userService.incrementResetAttempts(user.id, attempts);
   }
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Tag } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,21 +35,26 @@ export function RolesPage() {
     <Shimmer loading={isLoading}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-section-title mb-1">Papéis</h1>
-          <p className="text-muted-foreground text-sm">Gerencie roles de acesso.</p>
+          <h1 className="text-section-title mb-1">Cargos</h1>
+          <p className="text-muted-foreground text-sm">Gerencie os cargos dos usuários.</p>
         </div>
 
         <Card className="p-6 rounded-2xl space-y-4">
-          <h2 className="font-medium text-sm text-muted-foreground">Novo papel</h2>
+          <h2 className="font-medium text-sm text-muted-foreground">Novo cargo</h2>
           <div className="flex gap-4">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Shopkeeper"
-              className="rounded-xl max-w-xs"
+              placeholder="Lojista"
+              className="rounded max-w-xs"
+              icon={<Tag size={16} />}
             />
-            <Button onClick={handleCreate} className="rounded-xl">
-              <Plus size={16} className="mr-2" /> Criar
+            <Button
+              onClick={handleCreate}
+              className="rounded-xl"
+              disabled={createRole.isPending}
+              isLoading={createRole.isPending}>
+              {createRole.isPending ? 'Criando...' : <div className="flex items-center"><Plus size={16} className="mr-2" /> Criar </div>}
             </Button>
           </div>
         </Card>
@@ -77,6 +82,7 @@ export function RolesPage() {
                       size="icon"
                       className="text-destructive"
                       onClick={() => deleteRole.mutate(role.id)}
+                      isLoading={deleteRole.isPending}
                     >
                       <Trash2 size={16} />
                     </Button>
@@ -96,14 +102,17 @@ export function RolesPage() {
                 <Input
                   value={editing.name}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  className="rounded-xl"
+                  className="rounded mt-2"
+                  icon={<Tag size={16} />}
                 />
               </div>
               <div className="flex gap-2 justify-end">
                 <Button variant="outline" onClick={() => setEditing(null)} className="rounded-xl">
                   Cancelar
                 </Button>
-                <Button onClick={handleUpdate} className="rounded-xl">Salvar</Button>
+                <Button onClick={handleUpdate} className="rounded-xl" isLoading={updateRole.isPending}>
+                  {updateRole.isPending ? "Salvando..." : "Salvar"}
+                </Button>
               </div>
             </Card>
           </div>

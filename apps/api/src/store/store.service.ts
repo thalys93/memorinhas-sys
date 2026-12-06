@@ -75,6 +75,7 @@ export class StoreService {
     return {
       found: {
         ...publicStore,
+        products: (store.products ?? []).filter((product) => product.active),
         settings: this.toPublicSettings(store.settings),
       },
     };

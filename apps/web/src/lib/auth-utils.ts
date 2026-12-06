@@ -25,11 +25,13 @@ export function toAuthUser(userData: {
   email: string;
   roles: unknown;
   name?: string;
+  mustChangePassword?: boolean;
 }) {
   return {
     id: userData.id,
     email: userData.email,
     roles: resolveRoleNames(userData.roles),
     name: userData.name,
+    mustChangePassword: Boolean(userData.mustChangePassword),
   };
 }

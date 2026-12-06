@@ -34,6 +34,17 @@ export class User {
   @Exclude()
   recoverToken?: string | null;
 
+  @Column({ nullable: true, type: 'timestamp' })
+  @Exclude()
+  recoverTokenExpiresAt?: Date | null;
+
+  @Column({ nullable: false, type: 'int', default: 0 })
+  @Exclude()
+  recoverTokenAttempts?: number;
+
+  @Column({ nullable: false, type: 'boolean', default: false })
+  mustChangePassword: boolean;
+
   @Column({ nullable: true, type: 'text' })
   avatar_url: string;
 

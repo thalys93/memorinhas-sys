@@ -1,16 +1,26 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { useProducts, useDeleteProduct, useStore } from '@/hooks/queries'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  useProducts,
+  useDeleteProduct,
+  useUpdateProduct,
+  useStore,
+  queryKeys,
+} from '@/hooks/queries'
 import { toast } from '@/lib/toast'
-import type { Product } from '@/types/api'
+import type { PaginatedResponse, Product } from '@/types/api'
 import { ProductsDataTable } from './components/ProductsDataTable'
 
 export const ProductsPage = () => {
   const { data: store, isLoading: storeLoading, isError: storeError } = useStore()
   const { data: productsData, isLoading } = useProducts()
   const deleteProduct = useDeleteProduct()
+  const updateProduct = useUpdateProduct()
+  const queryClient = useQueryClient()
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const handleDelete = async (product: Product) => {
     setDeletingId(product.id)
@@ -21,6 +31,37 @@ export const ProductsPage = () => {
       toast('Não foi possível remover o produto')
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  const handleToggleActive = async (product: Product) => {
+    const active = !product.active
+    setTogglingId(product.id)
+
+    queryClient.setQueryData<PaginatedResponse<Product>>(
+      queryKeys.products,
+      (old) =>
+        old
+          ? {
+              ...old,
+              items: old.items.map((item) =>
+                item.id === product.id ? { ...item, active } : item,
+              ),
+            }
+          : old,
+    )
+
+    try {
+      await updateProduct.mutateAsync({
+        id: product.id,
+        payload: { active },
+      })
+      toast(active ? 'Produto ativado' : 'Produto desativado')
+    } catch {
+      queryClient.invalidateQueries({ queryKey: queryKeys.products })
+      toast('Não foi possível atualizar o status')
+    } finally {
+      setTogglingId(null)
     }
   }
 
@@ -54,7 +95,9 @@ export const ProductsPage = () => {
       <ProductsDataTable
         products={productsData?.items ?? []}
         onDelete={handleDelete}
+        onToggleActive={handleToggleActive}
         deletingId={deletingId}
+        togglingId={togglingId}
       />
     </div>
   )

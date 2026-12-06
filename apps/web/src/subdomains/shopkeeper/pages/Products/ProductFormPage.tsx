@@ -99,6 +99,7 @@ export const ProductFormPage = () => {
         customizableSlots: form.customizableSlots || undefined,
         product_imgs,
         freight: form.freight,
+        active: form.active,
         description: form.description.trim() || null,
         attributes: sanitizeAttributes(form.attributes),
       }
@@ -191,11 +192,15 @@ export const ProductFormPage = () => {
           </Button>
           <Button
             className="rounded-sm min-w-28"
-            disabled={saving}
+            isLoading={saving}
             onClick={handleSave}
           >
-            <Save size={16} className="mr-2" />
-            {saving ? 'Salvando...' : 'Salvar'}
+            {saving ? 'Salvando...' : (
+              <>
+                <Save size={16} className="mr-2" />
+                Salvar
+              </>
+            )}
           </Button>
         </div>
       </div>

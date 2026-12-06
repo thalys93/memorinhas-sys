@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Save, Calculator, Map as MapIcon } from 'lucide-react'
+import { Save, Calculator, Map as MapIcon, MapPin } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -62,14 +62,19 @@ export const ShippingPage = () => {
           <h1 className="text-section-title text-foreground mb-1">Entrega</h1>
           <p className="text-muted-foreground text-sm">Logística e taxas.</p>
         </div>
-        <Button size="sm" onClick={handleSave} disabled={saving} className="rounded-xl">
-          <Save size={16} className="mr-2" /> {saving ? 'Salvando...' : 'Salvar'}
+        <Button size="sm" onClick={handleSave} isLoading={saving} className="rounded-xl">
+          {saving ? 'Salvando...' : (
+            <>
+              <Save size={16} className="mr-2" />
+              Salvar
+            </>
+          )}
         </Button>
       </div>
 
       <Card className="rounded-lg p-2">
         <CardHeader className="flex flex-row items-center gap-4">
-          <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary border">
+          <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary">
             <Calculator size={20} />
           </div>
           <CardTitle className="text-lg">Taxas</CardTitle>
@@ -81,7 +86,8 @@ export const ShippingPage = () => {
               value={shipping.localPrefix ?? ''}
               placeholder="Ex: 92"
               onChange={(e) => setShipping({ ...shipping, localPrefix: e.target.value })}
-              className="rounded-xl h-12 bg-muted/30"
+              className="rounded mt-2 h-12 bg-muted/30"
+              icon={<MapPin size={16} />}
             />
             <p className="text-xs text-muted-foreground ml-1">
               Prefixo dos CEPs da região de entrega local.
@@ -89,40 +95,32 @@ export const ShippingPage = () => {
           </div>
           <div className="space-y-2">
             <Label className="text-sm text-muted-foreground ml-1">Frete local (R$)</Label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">
-                R$
-              </span>
-              <Input
-                type="number"
-                step="0.01"
-                value={shipping.localRate ?? ''}
-                onChange={(e) =>
-                  setShipping({ ...shipping, localRate: parseFloat(e.target.value) || 0 })
-                }
-                className="rounded-xl h-12 pl-10 bg-muted/30"
-              />
-            </div>
+            <Input
+              type="number"
+              step="0.01"
+              value={shipping.localRate ?? ''}
+              onChange={(e) =>
+                setShipping({ ...shipping, localRate: parseFloat(e.target.value) || 0 })
+              }
+              className="rounded mt-2 h-12 pl-10 bg-muted/30"
+              icon={<span className="font-bold text-muted-foreground">R$</span>}
+            />
             <p className="text-xs text-muted-foreground ml-1">
               Valor cobrado para entregas na região do CEP local.
             </p>
           </div>
           <div className="space-y-2">
             <Label className="text-sm text-muted-foreground ml-1">{freightLabel} (R$)</Label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">
-                R$
-              </span>
-              <Input
-                type="number"
-                step="0.01"
-                value={shipping.standardRate ?? ''}
-                onChange={(e) =>
-                  setShipping({ ...shipping, standardRate: parseFloat(e.target.value) || 0 })
-                }
-                className="rounded-xl h-12 pl-10 bg-muted/30"
-              />
-            </div>
+            <Input
+              type="number"
+              step="0.01"
+              value={shipping.standardRate ?? ''}
+              onChange={(e) =>
+                setShipping({ ...shipping, standardRate: parseFloat(e.target.value) || 0 })
+              }
+              className="rounded mt-2 h-12 pl-10 bg-muted/30"
+              icon={<span className="font-bold text-muted-foreground">R$</span>}
+            />
             <p className="text-xs text-muted-foreground ml-1">
               Entrega no estado da loja
               {store.settings?.profile?.location
@@ -135,7 +133,7 @@ export const ShippingPage = () => {
 
       <Card className="rounded-lg p-2">
         <CardHeader className="flex flex-row items-center gap-4">
-          <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary border">
+          <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary">
             <MapIcon size={20} />
           </div>
           <CardTitle className="text-lg">Cobertura</CardTitle>

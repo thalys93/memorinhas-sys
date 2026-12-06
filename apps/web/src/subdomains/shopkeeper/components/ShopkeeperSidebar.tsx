@@ -7,6 +7,7 @@ import {
   LogOut,
   LayoutDashboard,
   Tag,
+  BadgePercent,
   Truck,
   Store,
   ShoppingBag,
@@ -52,6 +53,7 @@ export const ShopkeeperSidebar = ({
       badge: pendingCount || undefined,
     },
     { id: 'produtos', label: 'Produtos', icon: <Tag size={20} /> },
+    { id: 'ofertas', label: 'Ofertas', icon: <BadgePercent size={20} /> },
     { id: 'entrega', label: 'Região & Frete', icon: <Truck size={20} /> },
     { id: 'loja', label: 'Loja', icon: <Store size={20} /> },
   ] as const
@@ -119,38 +121,38 @@ export const ShopkeeperSidebar = ({
           isCollapsed && 'flex flex-col items-center',
         )}
       >
+        <button
+          type="button"
+          onClick={goToProfile}
+          title={profile.name}
+          className={cn(
+            'w-full flex items-center gap-3 p-3 mb-2 rounded-lg bg-[color:var(--primary)] dark:bg-primary/40 hover:bg-secondary/70 transition-colors text-left',
+            isCollapsed && 'justify-center',
+          )}
+        >
+          <UserAvatar
+            name={profile.name}
+            src={profile.avatar}
+            className="w-8 h-8 shrink-0 border"
+            textClassName="text-[10px]"
+          />
+          <div
+            className={cn(
+              'overflow-hidden transition-all duration-300',
+              isCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100',
+            )}
+          >
+            <p className="text-label text-muted dark:text-foreground truncate">{profile.name}</p>
+            <p className="text-label font-light text-muted/70 dark:text-muted-foreground truncate">{profile.email}</p>
+          </div>
+        </button>
+
         <ThemeToggle
           layout={isCollapsed ? 'icon' : 'row'}
           isCollapsed={isCollapsed}
           scope="panel"
           className={isCollapsed ? 'mb-0' : undefined}
         />
-
-        <button
-          type="button"
-          onClick={goToProfile}
-          title={profile.name}
-          className={cn(
-            'flex items-center rounded-xl transition-colors',
-            isCollapsed
-              ? 'h-10 w-10 justify-center hover:bg-secondary/70'
-              : 'w-full gap-3 p-3 text-left bg-secondary/50 hover:bg-secondary/70',
-            activeTab === 'perfil' && 'ring-1 ring-border',
-          )}
-        >
-          <UserAvatar
-            name={profile.name}
-            src={profile.avatar}
-            className="h-8 w-8 shrink-0 border"
-            textClassName="text-[10px]"
-          />
-          {!isCollapsed ? (
-            <div className="min-w-0 flex-1">
-              <p className="text-label text-foreground truncate">{profile.name}</p>
-              <p className="text-label font-normal text-muted-foreground">Lojista</p>
-            </div>
-          ) : null}
-        </button>
 
         <Button
           variant="ghost"

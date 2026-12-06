@@ -11,6 +11,7 @@ import { getInitials } from '@/lib/user-display'
 import { resolveStorageUrl } from '@/lib/storage-upload'
 import { cn } from '@/lib/utils'
 import { AvatarUploadModal } from './components/AvatarUploadModal'
+import { ChangePasswordForm } from '@/subdomains/shared/components/ChangePasswordForm'
 
 export const ProfilePage = () => {
   const { data: me } = useMe()
@@ -65,8 +66,13 @@ export const ProfilePage = () => {
           <h1 className="text-section-title text-foreground mb-1">Meu Perfil</h1>
           <p className="text-muted-foreground text-sm">Gerencie sua conta de lojista.</p>
         </div>
-        <Button size="sm" onClick={handleSave} disabled={saving} className="w-full md:w-auto rounded-xl">
-          <Save size={16} className="mr-2" /> {saving ? 'Salvando...' : 'Atualizar'}
+        <Button size="sm" onClick={handleSave} isLoading={saving} className="w-full md:w-auto rounded-xl">
+          {saving ? 'Salvando...' : (
+            <>
+              <Save size={16} className="mr-2" />
+              Atualizar
+            </>
+          )}
         </Button>
       </div>
 
@@ -117,7 +123,7 @@ export const ProfilePage = () => {
         <div className="md:col-span-2">
           <Card className="rounded-2xl p-2">
             <CardHeader className="flex flex-row items-center gap-4">
-              <div className="w-8 h-8 md:w-10 md:h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary border">
+              <div className="w-8 h-8 md:w-10 md:h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary">
                 <Edit2 size={18} />
               </div>
               <CardTitle className="text-lg">Dados da Conta</CardTitle>
@@ -128,7 +134,7 @@ export const ProfilePage = () => {
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="rounded-xl h-12 bg-muted/30"
+                  className="rounded mt-2 h-12 bg-muted/30"
                   icon={<UserIcon size={16} />}
                 />
               </div>
@@ -140,7 +146,7 @@ export const ProfilePage = () => {
                     value={email}
                     readOnly
                     disabled
-                    className="rounded-xl h-12 pl-12 pr-12 bg-muted/50 cursor-not-allowed"
+                    className="rounded mt-2 h-12 pl-12 pr-12 bg-muted/50 cursor-not-allowed"
                     icon={<Mail size={16} />}
                   />
                   <Lock className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
@@ -150,6 +156,27 @@ export const ProfilePage = () => {
           </Card>
         </div>
       </div>
+
+      <Card className="rounded-2xl p-2">
+        <CardHeader className="flex flex-row items-center gap-4">
+          <div className="w-8 h-8 md:w-10 md:h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary">
+            <Lock size={18} />
+          </div>
+          <div>
+            <CardTitle className="text-lg">Segurança</CardTitle>
+            <CardDescription className="text-xs">
+              Altere a senha usada para acessar o painel.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <ChangePasswordForm
+            requireCurrent
+            submitLabel="Alterar senha"
+            className="max-w-md"
+          />
+        </CardContent>
+      </Card>
 
       {userId ? (
         <AvatarUploadModal

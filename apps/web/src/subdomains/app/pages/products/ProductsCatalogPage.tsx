@@ -84,7 +84,7 @@ function ProductFiltersPanel({
               value={values.minValue}
               onChange={(e) => handlers.onMinValue(e.target.value)}
               placeholder="0"
-              className="rounded-xl h-10"
+              className="rounded mt-2 h-10"
             />
           </div>
           <div className="space-y-1.5">
@@ -95,7 +95,7 @@ function ProductFiltersPanel({
               value={values.maxValue}
               onChange={(e) => handlers.onMaxValue(e.target.value)}
               placeholder="—"
-              className="rounded-xl h-10"
+              className="rounded mt-2 h-10"
             />
           </div>
         </div>
@@ -260,10 +260,14 @@ export function ProductsCatalogPage() {
   const handleAdd = (product: Product) => {
     if (!store) return;
     setStoreId(store.id);
+    const hasOffer = Boolean(product.offer);
     addItem({
       productId: product.id,
       name: product.name,
-      value: Number(product.value),
+      value: product.discountedValue ?? Number(product.value),
+      originalValue: hasOffer ? Number(product.value) : undefined,
+      offerName: product.offer?.name ?? null,
+      discountPercent: product.offer?.discountPercent ?? null,
       freight: product.freight,
       isCustomizable: Boolean(product.productType?.isCustomizable),
       customizableSlots: product.customizableSlots,
@@ -309,22 +313,17 @@ export function ProductsCatalogPage() {
           </p>
         </div>
 
-        <div className="relative">
-          <Search
-            size={16}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Buscar por nome..."
-            className="rounded-xl h-11 pl-10 bg-card"
-            aria-label="Buscar produtos"
-          />
-        </div>
+        <Input
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Buscar por nome..."
+          className="rounded h-11 bg-card"
+          aria-label="Buscar produtos"
+          icon={<Search size={16} className="text-muted-foreground" />}
+        />
 
         <div className="flex gap-8 items-start">
           <aside className="hidden lg:block w-64 shrink-0 sticky top-24">
@@ -388,7 +387,12 @@ export function ProductsCatalogPage() {
                     key={product.id}
                     name={product.name}
                     typeName={product.productType?.name ?? ''}
-                    price={Number(product.value)}
+                    price={product.discountedValue ?? Number(product.value)}
+                    originalPrice={
+                      product.offer ? Number(product.value) : undefined
+                    }
+                    offerName={product.offer?.name}
+                    discountPercent={product.offer?.discountPercent}
                     imageUrl={resolveStorageUrl(product.product_imgs?.[0])}
                     slots={product.customizableSlots}
                     freight={product.freight}

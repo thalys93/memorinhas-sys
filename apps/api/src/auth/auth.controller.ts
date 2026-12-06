@@ -3,10 +3,17 @@ import {
   Controller,
   Get,
   HttpCode,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBody,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { AuthGuard } from '@nestjs/passport';
 import { loginDto } from './dto/login.dto';
@@ -16,6 +23,7 @@ import { User as UserEntity } from 'src/user/entities/user.entity';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { VerifyResetDto } from './dto/verify-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 @ApiTags('Auth Routes')
 @Controller('auth')
@@ -192,6 +200,31 @@ export class AuthController {
   @Post('password/reset')
   @HttpCode(200)
   async reset(@Body() dto: ResetPasswordDto) {
-    return await this.authService.resetPassword(dto.email, dto.password);
+    return await this.authService.resetPassword(
+      dto.email,
+      dto.code,
+      dto.password,
+    );
+  }
+
+  @Patch('password/change')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Alterar a própria senha',
+    description:
+      'Altera a senha do usuário autenticado. No primeiro acesso (troca obrigatória) a senha atual não é exigida.',
+  })
+  @ApiBody({ type: ChangePasswordDto })
+  async changePassword(
+    @User() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return await this.authService.changePassword(
+      user,
+      dto.currentPassword,
+      dto.password,
+    );
   }
 }

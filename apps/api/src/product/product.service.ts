@@ -8,6 +8,7 @@ import { IPaginationOptions, paginate } from 'nestjs-typeorm-paginate';
 import { In, Repository } from 'typeorm';
 import { AuthUser } from 'src/auth/interfaces/auth-user.interface';
 import { StoreService } from 'src/store/store.service';
+import { OfferService } from 'src/offer/offer.service';
 import { ProductType } from 'src/product-types/entities/product-type.entity';
 import { ProductAttributeField } from 'src/product-attribute-fields/entities/product-attribute-field.entity';
 import { ProductAttributeFieldType } from 'src/enums/ProductAttributeFieldType';
@@ -37,6 +38,8 @@ type NormalizedAttribute = {
 
 const HEX_COLOR_RE = /^#([0-9a-fA-F]{6})$/;
 
+const OFFER_PRICE_EXPR = `COALESCE((SELECT product.value * (1 - offer_price.discount_percent / 100) FROM "offer_products" offer_product_price INNER JOIN "offers" offer_price ON offer_price.id = offer_product_price."offerId" WHERE offer_product_price."productId" = product.id AND offer_price.active = true AND (offer_price.starts_at IS NULL OR offer_price.starts_at <= now()) AND (offer_price.ends_at IS NULL OR offer_price.ends_at >= now()) ORDER BY offer_price.discount_percent DESC LIMIT 1), product.value)`;
+
 @Injectable()
 export class ProductService {
   constructor(
@@ -47,6 +50,7 @@ export class ProductService {
     @InjectRepository(ProductAttributeField)
     private readonly attributeFieldRepository: Repository<ProductAttributeField>,
     private readonly storeService: StoreService,
+    private readonly offerService: OfferService,
   ) {}
 
   async paginate(
@@ -64,7 +68,9 @@ export class ProductService {
 
     this.applyFilters(queryBuilder, filters);
     queryBuilder.orderBy('product.createdAt', 'DESC');
-    return paginate<Product>(queryBuilder, options);
+    const result = await paginate<Product>(queryBuilder, options);
+    await this.offerService.attachOffers(result.items);
+    return result;
   }
 
   async paginatePublic(
@@ -76,11 +82,14 @@ export class ProductService {
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.store', 'store')
       .leftJoinAndSelect('product.productType', 'productType')
-      .andWhere('store.brand_url = :brandUrl', { brandUrl });
+      .andWhere('store.brand_url = :brandUrl', { brandUrl })
+      .andWhere('product.active = :active', { active: true });
 
-    this.applyFilters(queryBuilder, filters);
+    this.applyFilters(queryBuilder, filters, true);
     queryBuilder.orderBy('product.createdAt', 'DESC');
-    return paginate<Product>(queryBuilder, options);
+    const result = await paginate<Product>(queryBuilder, options);
+    await this.offerService.attachOffers(result.items);
+    return result;
   }
 
   async findOne(id: string, authUser: AuthUser) {
@@ -98,6 +107,8 @@ export class ProductService {
       throw new NotFoundException('api.product.not.found');
     }
 
+    await this.offerService.attachOffers([product]);
+
     return { found: product };
   }
 
@@ -108,11 +119,14 @@ export class ProductService {
       .leftJoinAndSelect('product.productType', 'productType')
       .where('product.id = :id', { id })
       .andWhere('store.brand_url = :brandUrl', { brandUrl })
+      .andWhere('product.active = :active', { active: true })
       .getOne();
 
     if (!product) {
       throw new NotFoundException('api.product.not.found');
     }
+
+    await this.offerService.attachOffers([product]);
 
     return { found: product };
   }
@@ -222,7 +236,10 @@ export class ProductService {
   private applyFilters(
     queryBuilder: ReturnType<Repository<Product>['createQueryBuilder']>,
     filters: ProductListFilters,
+    useOfferPrice = false,
   ) {
+    const priceColumn = useOfferPrice ? OFFER_PRICE_EXPR : 'product.value';
+
     if (filters.search?.trim()) {
       queryBuilder.andWhere('LOWER(product.name) LIKE LOWER(:search)', {
         search: `%${filters.search.trim()}%`,
@@ -236,13 +253,13 @@ export class ProductService {
     }
 
     if (filters.minValue !== undefined) {
-      queryBuilder.andWhere('product.value >= :minValue', {
+      queryBuilder.andWhere(`${priceColumn} >= :minValue`, {
         minValue: filters.minValue,
       });
     }
 
     if (filters.maxValue !== undefined) {
-      queryBuilder.andWhere('product.value <= :maxValue', {
+      queryBuilder.andWhere(`${priceColumn} <= :maxValue`, {
         maxValue: filters.maxValue,
       });
     }

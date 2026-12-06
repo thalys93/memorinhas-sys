@@ -136,7 +136,7 @@ export function CitiesChipsInput({
     <div className={cn('relative', className)}>
       <div
         className={cn(
-          'flex min-h-12 flex-wrap items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring',
+          'flex min-h-12 flex-wrap items-center gap-2 rounded border border-input bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring',
         )}
       >
         {value.map((chip) => (

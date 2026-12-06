@@ -156,8 +156,13 @@ export const StorePage = () => {
           <h1 className="text-section-title text-foreground mb-1">Loja</h1>
           <p className="text-muted-foreground text-sm">Identidade, contatos e imagem do hero.</p>
         </div>
-        <Button size="sm" onClick={handleSave} disabled={saving} className="rounded-xl">
-          <Save size={16} className="mr-2" /> {saving ? 'Salvando...' : 'Salvar'}
+        <Button size="sm" onClick={handleSave} isLoading={saving} className="rounded-xl">
+          {saving ? 'Salvando...' : (
+            <>
+              <Save size={16} className="mr-2" />
+              Salvar
+            </>
+          )}
         </Button>
       </div>
 
@@ -165,7 +170,7 @@ export const StorePage = () => {
         <div className="space-y-6">
           <Card className="rounded-lg p-2">
             <CardHeader className="flex flex-row items-center gap-4">
-              <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary border">
+              <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary">
                 <StoreIcon size={20} />
               </div>
               <CardTitle className="text-lg">Configurações da loja</CardTitle>
@@ -177,7 +182,7 @@ export const StorePage = () => {
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
                   placeholder="Memorinhas"
-                  className="rounded-xl h-12 bg-muted/30"
+                  className="rounded mt-2 h-12 bg-muted/30"
                   icon={<StoreIcon size={16} />}
                 />
               </div>
@@ -187,7 +192,7 @@ export const StorePage = () => {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Canoas, RS"
-                  className="rounded-xl h-12 bg-muted/30"
+                  className="rounded mt-2 h-12 bg-muted/30"
                   icon={<MapPin size={16} />}
                 />
                 <p className="text-xs text-muted-foreground ml-1">Use o formato Cidade, UF</p>
@@ -199,7 +204,7 @@ export const StorePage = () => {
             <AccordionItem value="hero" className="border rounded-lg px-4 bg-card">
               <AccordionTrigger className="hover:no-underline">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-secondary flex items-center justify-center text-primary border">
+                  <div className="w-8 h-8 rounded-xl bg-secondary flex items-center justify-center text-primary">
                     <ImageIcon size={16} />
                   </div>
                   <span className="text-base font-semibold">Imagem do hero</span>
@@ -262,7 +267,7 @@ export const StorePage = () => {
 
         <Card className="rounded-lg p-2">
           <CardHeader className="flex flex-row items-center gap-4">
-            <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary border">
+            <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center text-primary">
               <MessageCircle size={20} />
             </div>
             <CardTitle className="text-lg">Contato e redes</CardTitle>
@@ -270,14 +275,7 @@ export const StorePage = () => {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label className="text-sm text-muted-foreground ml-1">WhatsApp</Label>
-              <div className="relative flex items-center">
-                <MessageCircle
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-                  size={16}
-                />
-                <span className="absolute left-11 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none select-none">
-                  +55
-                </span>
+              <div className="relative w-full">
                 <Input
                   value={formatBrazilPhone(contact.whatsapp ?? '')}
                   placeholder="51 99999-9999"
@@ -288,8 +286,12 @@ export const StorePage = () => {
                       whatsapp: stripBrazilCountryCode(e.target.value),
                     })
                   }
-                  className="rounded-xl h-12 pl-[4.75rem] bg-muted/30"
+                  className="rounded h-12 pl-[4.75rem] bg-muted/30"
+                  icon={<MessageCircle size={16} />}
                 />
+                <span className="absolute left-11 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none select-none">
+                  +55
+                </span>
               </div>
               <p className="text-xs text-muted-foreground ml-1">
                 Formato: 99 9999-9999 (números do Brasil)
@@ -307,7 +309,7 @@ export const StorePage = () => {
                   onChange={(e) =>
                     setContact({ ...contact, whatsappMessage: e.target.value })
                   }
-                  className="flex w-full rounded-xl border border-input bg-muted/30 px-3.5 py-3 text-[15px] tracking-[-0.011em] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[88px]"
+                  className="flex w-full rounded mt-2 border border-input bg-muted/30 px-3.5 py-3 text-[15px] tracking-[-0.011em] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[88px]"
                 />
                 <p className="text-xs text-muted-foreground ml-1">
                   Texto pré-preenchido ao clicar em enviar mensagem. Se vazio, usamos o placeholder.
@@ -335,7 +337,7 @@ export const StorePage = () => {
                 value={contact.instagram ?? ''}
                 placeholder="memorinha__"
                 onChange={(e) => setContact({ ...contact, instagram: e.target.value })}
-                className="rounded-xl h-12 bg-muted/30"
+                className="rounded mt-2 h-12 bg-muted/30"
                 icon={<Instagram size={16} />}
               />
             </div>

@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, Power } from 'lucide-react';
+import { Plus, Pencil, Trash2, Tag } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useProductAttributeFields,
   useCreateProductAttributeField,
@@ -42,6 +44,7 @@ export function ProductAttributeFieldsPage() {
   const createField = useCreateProductAttributeField();
   const updateField = useUpdateProductAttributeField();
   const deleteField = useDeleteProductAttributeField();
+  const queryClient = useQueryClient();
 
   const [createForm, setCreateForm] = useState(emptyCreateState());
   const [editing, setEditing] = useState<ProductAttributeField | null>(null);
@@ -92,7 +95,6 @@ export function ProductAttributeFieldsPage() {
         name: editing.name,
         type: editing.type,
         options,
-        active: editing.active,
         sortOrder: editing.sortOrder,
       },
     });
@@ -101,11 +103,30 @@ export function ProductAttributeFieldsPage() {
   };
 
   const handleToggleActive = async (field: ProductAttributeField) => {
-    await updateField.mutateAsync({
-      id: field.id,
-      payload: { active: !field.active },
+    const newActive = !field.active;
+
+    // Update otimista
+    queryClient.setQueryData(['product-attribute-fields', 1], (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        items: old.items.map((item: ProductAttributeField) =>
+          item.id === field.id ? { ...item, active: newActive } : item
+        ),
+      };
     });
-    toast(field.active ? 'Campo desativado' : 'Campo ativado');
+
+    try {
+      await updateField.mutateAsync({
+        id: field.id,
+        payload: { active: newActive },
+      });
+      toast(field.active ? 'Campo desativado' : 'Campo ativado');
+    } catch (error) {
+      // Reverter em caso de erro
+      queryClient.invalidateQueries({ queryKey: ['product-attribute-fields'] });
+      toast('Erro ao atualizar status');
+    }
   };
 
   const handleDelete = async (field: ProductAttributeField) => {
@@ -138,7 +159,8 @@ export function ProductAttributeFieldsPage() {
                 setCreateForm((prev) => ({ ...prev, name: e.target.value }))
               }
               placeholder="Material"
-              className="rounded-xl"
+              className="rounded mt-2"
+              icon={<Tag size={16} />}
             />
           </div>
           <div className="space-y-2">
@@ -151,7 +173,7 @@ export function ProductAttributeFieldsPage() {
                   type: e.target.value as ProductAttributeFieldType,
                 }))
               }
-              className="rounded-xl"
+              className="rounded mt-2"
             >
               {FIELD_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -172,12 +194,12 @@ export function ProductAttributeFieldsPage() {
                   sortOrder: Number(e.target.value) || 0,
                 }))
               }
-              className="rounded-xl"
+              className="rounded mt-2"
             />
           </div>
           <div className="flex items-end">
-            <Button onClick={handleCreate} className="rounded-xl w-full sm:w-auto">
-              <Plus size={16} className="mr-2" /> Criar
+            <Button onClick={handleCreate} className="rounded-xl w-full sm:w-auto" isLoading={createField.isPending}>
+              {createField.isPending ? "Criando..." : <><Plus size={16} className="mr-2" /> Criar</>}
             </Button>
           </div>
         </div>
@@ -194,7 +216,7 @@ export function ProductAttributeFieldsPage() {
               }
               rows={4}
               placeholder={'P\nM\nG\nGG'}
-              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm"
+              className="w-full rounded mt-2 border border-input bg-background px-3.5 py-2 text-sm"
             />
           </div>
         ) : null}
@@ -230,7 +252,11 @@ export function ProductAttributeFieldsPage() {
                 </td>
                 <td className="px-6 py-4">{field.sortOrder}</td>
                 <td className="px-6 py-4">
-                  {field.active ? 'Ativo' : 'Inativo'}
+                  <Switch
+                    checked={field.active}
+                    onCheckedChange={() => handleToggleActive(field)}
+                    disabled={updateField.isPending}
+                  />
                 </td>
                 <td className="px-6 py-4 text-right space-x-1">
                   <Button
@@ -244,19 +270,11 @@ export function ProductAttributeFieldsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleToggleActive(field)}
-                    aria-label={
-                      field.active ? 'Desativar campo' : 'Ativar campo'
-                    }
-                  >
-                    <Power size={16} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
                     className="text-destructive"
                     onClick={() => handleDelete(field)}
                     aria-label="Excluir campo"
+                    disabled={deleteField.isPending}
+                    isLoading={deleteField.isPending}
                   >
                     <Trash2 size={16} />
                   </Button>
@@ -280,7 +298,8 @@ export function ProductAttributeFieldsPage() {
                 onChange={(e) =>
                   setEditing({ ...editing, name: e.target.value })
                 }
-                className="rounded-xl"
+                className="rounded mt-2"
+                icon={<Tag size={16} />}
               />
             </div>
             <div className="space-y-2">
@@ -293,7 +312,7 @@ export function ProductAttributeFieldsPage() {
                     type: e.target.value as ProductAttributeFieldType,
                   })
                 }
-                className="rounded-xl"
+                className="rounded mt-2"
               >
                 {FIELD_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -314,7 +333,7 @@ export function ProductAttributeFieldsPage() {
                     sortOrder: Number(e.target.value) || 0,
                   })
                 }
-                className="rounded-xl"
+                className="rounded mt-2"
               />
             </div>
             {editing.type === 'select' ? (
@@ -324,21 +343,10 @@ export function ProductAttributeFieldsPage() {
                   value={editingOptionsText}
                   onChange={(e) => setEditingOptionsText(e.target.value)}
                   rows={4}
-                  className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm"
+                  className="w-full rounded mt-2 border border-input bg-background px-3.5 py-2 text-sm"
                 />
               </div>
             ) : null}
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={editing.active}
-                onChange={(e) =>
-                  setEditing({ ...editing, active: e.target.checked })
-                }
-                className="rounded border-input"
-              />
-              <span className="text-sm text-muted-foreground">Ativo</span>
-            </label>
             <div className="flex gap-2 justify-end">
               <Button
                 variant="outline"
@@ -347,8 +355,8 @@ export function ProductAttributeFieldsPage() {
               >
                 Cancelar
               </Button>
-              <Button onClick={handleUpdate} className="rounded-xl">
-                Salvar
+              <Button onClick={handleUpdate} className="rounded-xl" isLoading={updateField.isPending}>
+                {updateField.isPending ? "Salvando..." : "Salvar"}
               </Button>
             </div>
           </Card>
