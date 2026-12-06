@@ -58,13 +58,11 @@ services:
         condition: service_healthy
       floci:
         condition: service_started
-    healthcheck: 
+    healthcheck:
       test:
         [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://127.0.0.1:3001/system-check').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+          "CMD-SHELL",
+          "wget -qO- \"http://127.0.0.1:3001/api/$${API_VERSION:-v0}/system-check\" >/dev/null 2>&1 || exit 1",
         ]
       interval: 30s
       timeout: 5s
