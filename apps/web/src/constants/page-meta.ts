@@ -3,6 +3,8 @@ export type PageMeta = {
   segments?: string[];
   description?: string;
   robots?: string;
+  image?: string;
+  ogType?: string;
 };
 
 export const DEFAULT_DESCRIPTION =

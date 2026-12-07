@@ -5,3 +5,4 @@ Disallow: /admin
 Disallow: /customizar
 
 Sitemap: https://memorinhas-b26.web.app/sitemap.xml
+Sitemap: https://memorinhas-api.thalysdev.com/sitemap.xml

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import DOMPurify from 'dompurify'
-import { ArrowLeft, Camera, Minus, Plus, Star, Truck } from 'lucide-react'
+import { ArrowLeft, Camera, Minus, Plus, Share2, Star, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StoreNotConfigured } from '@/components/store-not-configured'
 import { useStoreBranding } from '@/hooks/use-store-branding'
@@ -22,6 +22,10 @@ import { resolveStorageUrl } from '@/lib/storage-upload'
 import { useCartStore } from '@/store/use-cart-store'
 import { colorLabelFromHex } from '@/components/color-picker'
 import { cn } from '@/lib/utils'
+import { productShareUrl, shareProduct } from '@/lib/share'
+import { env } from '@/constants/env'
+import { usePageMetaOverride } from '@/hooks/use-page-meta'
+import type { PageMeta } from '@/constants/page-meta'
 import type {
   Product,
   ProductAttribute,
@@ -161,6 +165,28 @@ export function ProductDetailPage() {
     setQuantity(1)
     setSelectedTierId(null)
   }, [id])
+
+  const pageMeta = useMemo<PageMeta | null>(() => {
+    if (!product) return null
+    const rawDescription = (product.description ?? '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    const description =
+      rawDescription.length > 160
+        ? `${rawDescription.slice(0, 157).trimEnd()}...`
+        : rawDescription || `Confira ${product.name} na ${env.appName}.`
+    const image = resolveStorageUrl(product.product_imgs?.[0])
+
+    return {
+      title: `${product.name} | ${env.appName}`,
+      description,
+      image: image || undefined,
+      ogType: 'product',
+    }
+  }, [product])
+
+  usePageMetaOverride(pageMeta)
 
   if (storeLoading) {
     return (
@@ -327,6 +353,14 @@ export function ProductDetailPage() {
   const handleAdd = () => {
     setStoreId(store.id)
     addItem(buildCartItemPayload(product, selectedTier, purchaseQuantity))
+  }
+
+  const handleShare = () => {
+    void shareProduct({
+      title: product.name,
+      text: `${product.name} — R$ ${formatMoney(totalPrice)}`,
+      url: productShareUrl(product.id),
+    })
   }
 
   const handleCustomize = () => {
@@ -715,6 +749,15 @@ export function ProductDetailPage() {
               ) : null}
 
               <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={handleShare}
+                  className="w-full sm:w-auto h-11 sm:h-10 text-[15px] sm:text-[14px] rounded-full"
+                >
+                  <Share2 size={16} className="mr-2" />
+                  Compartilhar
+                </Button>
                 {isCustomizable ? (
                   <>
                     <Button

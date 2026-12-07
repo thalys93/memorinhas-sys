@@ -1,11 +1,42 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { env } from '@/constants/env';
 import {
   buildPageTitle,
   DEFAULT_DESCRIPTION,
   resolvePageMeta,
+  type PageMeta,
 } from '@/constants/page-meta';
+
+let pageMetaOverride: PageMeta | null = null;
+const overrideListeners = new Set<() => void>();
+
+function subscribeOverride(listener: () => void) {
+  overrideListeners.add(listener);
+  return () => {
+    overrideListeners.delete(listener);
+  };
+}
+
+function getOverride() {
+  return pageMetaOverride;
+}
+
+function setPageMetaOverride(meta: PageMeta | null) {
+  pageMetaOverride = meta;
+  overrideListeners.forEach((listener) => listener());
+}
+
+/**
+ * Sobrescreve temporariamente as meta tags da rota atual (ex.: página de
+ * detalhe com dados do produto). Aceita apenas objetos memoizados.
+ */
+export function usePageMetaOverride(meta: PageMeta | null) {
+  useEffect(() => {
+    setPageMetaOverride(meta);
+    return () => setPageMetaOverride(null);
+  }, [meta]);
+}
 
 const OG_IMAGE =
   'https://res.cloudinary.com/dh39ahmpj/image/upload/v1784652296/projects-images/ChatGPT_Image_21_de_jul._de_2026_13_44_42_c4x6ml.png';
@@ -79,9 +110,12 @@ function buildOrganizationSchema(canonicalUrl: string) {
 
 export function usePageMeta() {
   const { pathname } = useLocation();
+  const override = useSyncExternalStore(subscribeOverride, getOverride);
 
   useEffect(() => {
-    const meta = resolvePageMeta(pathname);
+    const meta = override ?? resolvePageMeta(pathname);
+    const ogImage = meta.image ?? OG_IMAGE;
+    const ogType = meta.ogType ?? 'website';
     const title = buildPageTitle(meta, env.appName);
     const description = meta.description ?? DEFAULT_DESCRIPTION;
     const canonicalUrl = `${env.siteUrl}${pathname === '/' ? '/' : pathname.replace(/\/+$/, '')}`;
@@ -96,11 +130,11 @@ export function usePageMeta() {
 
     upsertMeta('property', 'og:title', title);
     upsertMeta('property', 'og:description', description);
-    upsertMeta('property', 'og:type', 'website');
+    upsertMeta('property', 'og:type', ogType);
     upsertMeta('property', 'og:locale', 'pt_BR');
     upsertMeta('property', 'og:url', canonicalUrl);
     upsertMeta('property', 'og:site_name', env.appName);
-    upsertMeta('property', 'og:image', OG_IMAGE);
+    upsertMeta('property', 'og:image', ogImage);
     upsertMeta(
       'property',
       'og:image:alt',
@@ -110,7 +144,7 @@ export function usePageMeta() {
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', title);
     upsertMeta('name', 'twitter:description', description);
-    upsertMeta('name', 'twitter:image', OG_IMAGE);
+    upsertMeta('name', 'twitter:image', ogImage);
 
     upsertJsonLd(
       'ld-local-business',
@@ -118,5 +152,5 @@ export function usePageMeta() {
         ? buildOrganizationSchema(canonicalUrl)
         : null,
     );
-  }, [pathname]);
+  }, [pathname, override]);
 }

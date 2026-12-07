@@ -402,6 +402,7 @@ export function ProductsCatalogPage() {
                       imageUrl={resolveStorageUrl(product.product_imgs?.[0])}
                       freight={product.freight}
                       to={`/produtos/${product.id}`}
+                      shareId={product.id}
                       onAdd={() => handleAdd(product)}
                     />
                   )

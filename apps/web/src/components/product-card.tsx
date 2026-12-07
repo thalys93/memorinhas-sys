@@ -1,8 +1,9 @@
-import { Camera } from 'lucide-react';
+import { Camera, Share2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { productTypeLabel } from '@/lib/product-utils';
+import { productShareUrl, shareProduct } from '@/lib/share';
 
 interface ProductCardProps {
   name: string;
@@ -14,6 +15,7 @@ interface ProductCardProps {
   imageUrl?: string;
   freight?: boolean;
   to?: string;
+  shareId?: string;
   onAdd?: () => void;
 }
 
@@ -27,6 +29,7 @@ function ProductCard({
   imageUrl,
   freight,
   to,
+  shareId,
   onAdd,
 }: ProductCardProps) {
   const hasOffer =
@@ -98,6 +101,24 @@ function ProductCard({
         <span className="block text-card-title text-primary">
           R$ {price.toFixed(2).replace('.', ',')}
         </span>
+        {shareId ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void shareProduct({
+                title: name,
+                text: `${name} — R$ ${price.toFixed(2).replace('.', ',')}`,
+                url: productShareUrl(shareId),
+              });
+            }}
+            className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            <Share2 size={13} />
+            Compartilhar
+          </button>
+        ) : null}
         {onAdd ? (
           <Button
             variant="outline"

@@ -17,6 +17,7 @@ import { ProductTypesModule } from './product-types/product-types.module';
 import { ProductAttributeFieldsModule } from './product-attribute-fields/product-attribute-fields.module';
 import { OrderModule } from './order/order.module';
 import { OfferModule } from './offer/offer.module';
+import { ShareModule } from './share/share.module';
 import { FirstAccessInterceptor } from './security/first-access.interceptor';
 
 @Module({
@@ -40,6 +41,7 @@ import { FirstAccessInterceptor } from './security/first-access.interceptor';
     ProductModule,
     OrderModule,
     OfferModule,
+    ShareModule,
   ],
   controllers: [AppController],
   providers: [

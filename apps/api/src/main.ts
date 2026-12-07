@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, RequestMethod } from '@nestjs/common';
 import { json } from 'express';
 import { appConfig } from './config/app.config';
 
@@ -33,7 +33,12 @@ async function bootstrap() {
     useGlobalPrefix: true,
   });
 
-  app.setGlobalPrefix(`api/${version}`);
+  app.setGlobalPrefix(`api/${version}`, {
+    exclude: [
+      { path: 'p/:id', method: RequestMethod.GET },
+      { path: 'sitemap.xml', method: RequestMethod.GET },
+    ],
+  });
 
   app.enableCors({
     origin: true,
