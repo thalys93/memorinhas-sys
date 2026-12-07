@@ -16,6 +16,7 @@ import { useCartStore } from '@/store/use-cart-store'
 import { useStoreBranding } from '@/hooks/use-store-branding'
 import { useCreateOrder } from '@/hooks/queries'
 import { whatsappUrl } from '@/lib/store-contact'
+import { resolveStorageUrl } from '@/lib/storage-upload'
 import {
   cartLineTotal,
   cartPackageDescription,
@@ -243,6 +244,9 @@ export function CartSidebar() {
                   item.pricing.packageQuantity > 1
                     ? item.pricing.packageQuantity
                     : 1
+                const imageSrc = resolveStorageUrl(
+                  item.customization?.imageUrls?.[0] || item.imageUrl,
+                )
 
                 return (
                 <div
@@ -250,9 +254,9 @@ export function CartSidebar() {
                   className="flex gap-3 border border-border rounded-lg p-3"
                 >
                   <div className="w-16 h-16 rounded-md bg-muted overflow-hidden shrink-0 flex items-center justify-center">
-                    {item.customization?.imageUrls?.[0] || item.imageUrl ? (
+                    {imageSrc ? (
                       <img
-                        src={item.customization?.imageUrls?.[0] || item.imageUrl}
+                        src={imageSrc}
                         alt=""
                         className="w-full h-full object-cover"
                       />

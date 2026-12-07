@@ -1,5 +1,6 @@
 import { Camera, X } from 'lucide-react';
 import React from 'react'
+import { resolveStorageUrl } from '@/lib/storage-upload'
 
 interface PhotosListProps {
   photos: string[];
@@ -42,7 +43,7 @@ function PhotosList({ photos, setPhotos, removePhoto, kitSize, lastPhotoCount }:
             >
               <div className="w-full h-full bg-card p-2 md:p-3 rounded-lg border border-border relative overflow-hidden">
                 <div className="w-full h-full rounded-[12px] overflow-hidden bg-muted relative">
-                  <img src={src} className="w-full h-full object-cover" alt={`Photo ${idx}`} />
+                  <img src={resolveStorageUrl(src)} className="w-full h-full object-cover" alt={`Photo ${idx}`} />
                   <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-white/20 pointer-events-none"></div>
                 </div>
               </div>
