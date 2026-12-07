@@ -81,18 +81,29 @@ export interface ProductOffer {
   endsAt: string | null;
 }
 
+export interface ProductQuantityRange {
+  id?: string;
+  minQuantity: number;
+  maxQuantity?: number | null;
+  unitPrice: number;
+}
+
+export type ProductPricingMode = 'unit' | 'packages' | 'ranges';
+
 export interface Product {
   id: string;
   name: string;
   value: number;
   productType: ProductTypeEntity;
-  customizableSlots?: number | null;
   product_imgs: string[];
   freight: boolean;
   active: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
   priceTiers?: ProductPriceTier[];
+  quantityRanges?: ProductQuantityRange[];
+  pricingMode?: ProductPricingMode;
+  unitsPerItem?: number | null;
   offer?: ProductOffer;
   discountedValue?: number;
   createdAt?: string;
@@ -200,26 +211,30 @@ export interface CreateProductPayload {
   name: string;
   value: number;
   productTypeId: string;
-  customizableSlots?: number;
   product_imgs?: string[];
   freight?: boolean;
   active?: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
   priceTiers?: ProductPriceTier[];
+  quantityRanges?: ProductQuantityRange[];
+  pricingMode?: ProductPricingMode;
+  unitsPerItem?: number | null;
 }
 
 export interface UpdateProductPayload {
   name?: string;
   value?: number;
   productTypeId?: string;
-  customizableSlots?: number;
   product_imgs?: string[];
   freight?: boolean;
   active?: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
   priceTiers?: ProductPriceTier[];
+  quantityRanges?: ProductQuantityRange[];
+  pricingMode?: ProductPricingMode;
+  unitsPerItem?: number | null;
 }
 
 export interface CreateProductTypePayload {

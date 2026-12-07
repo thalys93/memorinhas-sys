@@ -12,7 +12,6 @@ interface ProductCardProps {
   offerName?: string | null;
   discountPercent?: number | null;
   imageUrl?: string;
-  slots?: number | null;
   freight?: boolean;
   to?: string;
   onAdd?: () => void;
@@ -26,7 +25,6 @@ function ProductCard({
   offerName,
   discountPercent,
   imageUrl,
-  slots,
   freight,
   to,
   onAdd,
@@ -76,9 +74,6 @@ function ProductCard({
       <p className="text-muted-foreground text-label font-normal mb-2 uppercase tracking-wider">
         {productTypeLabel(typeName)}
       </p>
-      {slots ? (
-        <p className="text-xs text-muted-foreground mb-2">{slots} fotos</p>
-      ) : null}
       {freight ? (
         <p className="text-xs text-green-600 dark:text-green-400 mb-4">Frete grátis</p>
       ) : (

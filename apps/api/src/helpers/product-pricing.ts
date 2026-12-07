@@ -112,3 +112,82 @@ export function computePackagePricing(
     unitValue: quantity ? roundMoney(total / quantity) : 0,
   };
 }
+
+export type ProductQuantityRangeData = {
+  minQuantity: number | string;
+  maxQuantity?: number | string | null;
+  unitPrice: number | string;
+};
+
+export type RangePricingInput = {
+  quantity: number;
+  unitsPerItem?: number | string | null;
+  baseUnitValue: number | string;
+  quantityRanges: ProductQuantityRangeData[] | null | undefined;
+  discountPercent?: number | null;
+};
+
+export type RangePricingResult = {
+  unitsPerItem: number;
+  totalUnits: number;
+  unitPrice: number;
+  rawTotal: number;
+  total: number;
+  originalUnitValue: number;
+  unitValue: number;
+};
+
+export function findQuantityRange(
+  ranges: ProductQuantityRangeData[],
+  totalUnits: number,
+): ProductQuantityRangeData | null {
+  return (
+    ranges.find((range) => {
+      const min = Number(range.minQuantity);
+      const max =
+        range.maxQuantity === null || range.maxQuantity === undefined
+          ? null
+          : Number(range.maxQuantity);
+      return totalUnits >= min && (max === null || totalUnits <= max);
+    }) ?? null
+  );
+}
+
+/**
+ * Preço por faixa de quantidade.
+ *
+ * Ex.: de 1 a 10 un por R$ 3,00 cada; de 11 a 20 un por R$ 2,70 cada.
+ * `unitsPerItem` permite vender kits: 1 item = 12 unidades.
+ */
+export function computeRangePricing(
+  input: RangePricingInput,
+): RangePricingResult {
+  const quantity = Math.max(0, Math.trunc(Number(input.quantity) || 0));
+  const unitsPerItem = Math.max(
+    1,
+    Math.trunc(Number(input.unitsPerItem) || 1),
+  );
+  const totalUnits = quantity * unitsPerItem;
+  const baseUnitValue = Number(input.baseUnitValue);
+  const discountPercent = input.discountPercent ?? 0;
+
+  const ranges = [...(input.quantityRanges ?? [])].sort(
+    (a, b) => Number(a.minQuantity) - Number(b.minQuantity),
+  );
+  const matched = findQuantityRange(ranges, totalUnits);
+  const rangeUnitPrice = matched ? Number(matched.unitPrice) : baseUnitValue;
+
+  const effectiveUnit = applyDiscount(rangeUnitPrice, discountPercent);
+  const rawTotal = roundMoney(totalUnits * rangeUnitPrice);
+  const total = roundMoney(totalUnits * effectiveUnit);
+
+  return {
+    unitsPerItem,
+    totalUnits,
+    unitPrice: effectiveUnit,
+    rawTotal,
+    total,
+    originalUnitValue: quantity ? roundMoney(rawTotal / quantity) : 0,
+    unitValue: quantity ? roundMoney(total / quantity) : 0,
+  };
+}

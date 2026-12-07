@@ -15,6 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ProductAttributeFieldType } from 'src/enums/ProductAttributeFieldType';
+import { ProductPricingMode } from 'src/enums/ProductPricingMode';
 
 export type ProductAttributeValue = string | number | boolean | string[];
 
@@ -84,6 +85,31 @@ export class ProductPriceTierDto {
   label?: string | null;
 }
 
+export class ProductQuantityRangeDto {
+  @ApiProperty({ example: 1, description: 'Primeira unidade da faixa.' })
+  @IsInt()
+  @Min(1)
+  minQuantity: number;
+
+  @ApiPropertyOptional({
+    example: 10,
+    nullable: true,
+    description: 'Última unidade da faixa. Vazio/`null` = sem limite.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxQuantity?: number | null;
+
+  @ApiProperty({
+    example: 3,
+    description: 'Preço por unidade dentro da faixa.',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  unitPrice: number;
+}
+
 export class CreateProductDto {
   @ApiProperty({ example: 'Kit 5 Ímãs' })
   @IsNotEmpty()
@@ -109,11 +135,37 @@ export class CreateProductDto {
   @IsUUID()
   productTypeId: string;
 
-  @ApiPropertyOptional({ example: 5 })
+  @ApiPropertyOptional({
+    enum: ProductPricingMode,
+    default: ProductPricingMode.Unit,
+    description:
+      'Como o produto é precificado: unit (preço único), packages (pacotes promocionais) ou ranges (faixas por quantidade).',
+  })
   @IsOptional()
-  @IsNumber()
+  @IsEnum(ProductPricingMode)
+  pricingMode?: ProductPricingMode;
+
+  @ApiPropertyOptional({
+    example: 12,
+    nullable: true,
+    description:
+      'Unidades contidas em 1 item vendido (kit/pacote). Vazio equivale a 1.',
+  })
+  @IsOptional()
+  @IsInt()
   @Min(1)
-  customizableSlots?: number;
+  unitsPerItem?: number | null;
+
+  @ApiPropertyOptional({
+    type: [ProductQuantityRangeDto],
+    description:
+      'Faixas de preço por quantidade (quando pricingMode = ranges). Enviar a lista completa substitui as faixas existentes.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductQuantityRangeDto)
+  quantityRanges?: ProductQuantityRangeDto[];
 
   @ApiPropertyOptional({
     type: [String],

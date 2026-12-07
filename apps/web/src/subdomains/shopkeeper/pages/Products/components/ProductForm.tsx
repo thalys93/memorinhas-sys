@@ -1,16 +1,16 @@
-import { CircleDollarSign, Images, Layers, Tag } from 'lucide-react'
+import { CircleDollarSign, Package, Tag } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { RichTextEditor } from '@/components/rich-text-editor'
-import { kitNameFromQuantity } from '@/lib/product-utils'
 import { useActiveProductTypes } from '@/hooks/queries'
-import type { ProductTypeEntity } from '@/types/api'
 import { ProductAttributesField } from './ProductAttributesField'
 import { ProductImagesField } from './ProductImagesField'
 import { ProductPriceTiersField } from './ProductPriceTiersField'
+import { ProductQuantityRangesField } from './ProductQuantityRangesField'
 import type { ProductFormState } from './product-form-utils'
+import type { ProductPricingMode } from '@/types/api'
 
 type ProductFormProps = {
   value: ProductFormState
@@ -20,37 +20,8 @@ type ProductFormProps = {
 
 export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
   const { data: types = [] } = useActiveProductTypes(true)
-  const selectedType = types.find((t) => t.id === value.productTypeId)
 
   const patch = (partial: Partial<ProductFormState>) => onChange({ ...value, ...partial })
-
-  const updateType = (productTypeId: string) => {
-    const type = types.find((t) => t.id === productTypeId) as ProductTypeEntity | undefined
-    if (!type) {
-      patch({ productTypeId })
-      return
-    }
-    if (type.isCustomizable) {
-      const slots = value.customizableSlots || 0
-      patch({
-        productTypeId,
-        customizableSlots: slots,
-        name: value.name.trim() ? value.name : kitNameFromQuantity(slots),
-      })
-      return
-    }
-    patch({ productTypeId, customizableSlots: 0 })
-  }
-
-  const updateSlots = (raw: string) => {
-    const customizableSlots = parseInt(raw, 10) || 0
-    const previousSuggestion = kitNameFromQuantity(value.customizableSlots)
-    const nameStillAuto = !value.name.trim() || value.name === previousSuggestion
-    patch({
-      customizableSlots,
-      ...(nameStillAuto ? { name: kitNameFromQuantity(customizableSlots) } : {}),
-    })
-  }
 
   const addFiles = (files: FileList | null) => {
     if (!files?.length) return
@@ -92,7 +63,7 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
         <Select
           value={value.productTypeId}
           disabled={disabled}
-          onChange={(e) => updateType(e.target.value)}
+          onChange={(e) => patch({ productTypeId: e.target.value })}
           className="rounded mt-2 h-12 bg-card"
         >
           <option value="">Selecione o tipo</option>
@@ -110,37 +81,75 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
           value={value.name}
           disabled={disabled}
           onChange={(e) => patch({ name: e.target.value })}
-          placeholder={
-            selectedType?.isCustomizable ? 'Ex: Kit 12 Ímãs Premium' : 'Nome do produto'
-          }
+          placeholder="Nome do produto"
           className="rounded mt-2 h-12 bg-muted/30"
           icon={<Tag size={16} />}
         />
       </div>
 
-      {selectedType?.isCustomizable ? (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Layers size={14} className="text-primary" />
-            <Label className="text-sm text-muted-foreground">Quantidade de fotos</Label>
-          </div>
-          <Input
-            type="number"
-            min={1}
-            disabled={disabled}
-            value={value.customizableSlots || ''}
-            onChange={(e) => updateSlots(e.target.value)}
-            className="rounded mt-2 h-12 font-bold bg-muted/30"
-            icon={<Images size={16} />}
-          />
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <Package size={14} className="text-primary" />
+          <Label className="text-sm text-muted-foreground">
+            Unidades por item (opcional)
+          </Label>
         </div>
-      ) : null}
+        <Input
+          type="number"
+          min={1}
+          step={1}
+          disabled={disabled}
+          value={value.unitsPerItem > 1 ? value.unitsPerItem : ''}
+          placeholder="1"
+          onChange={(e) =>
+            patch({ unitsPerItem: parseInt(e.target.value, 10) || 0 })
+          }
+          className="rounded mt-2 h-12 font-bold bg-muted/30"
+          icon={<Package size={16} />}
+        />
+        <p className="text-xs text-muted-foreground">
+          Para kits: quantas unidades vêm em 1 item (ex.: kit calendário com 12
+          unidades). Deixe em branco para vender unidade avulsa.
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-sm text-muted-foreground">
+          Como o preço é definido
+        </Label>
+        <Select
+          value={value.pricingMode}
+          disabled={disabled}
+          onChange={(e) => {
+            const pricingMode = e.target.value as ProductPricingMode
+            if (pricingMode === 'ranges' && value.quantityRanges.length === 0) {
+              const baseUnit = Number(value.value) || 0
+              patch({
+                pricingMode,
+                quantityRanges: [
+                  { minQuantity: 1, maxQuantity: 10, unitPrice: baseUnit },
+                  { minQuantity: 11, maxQuantity: null, unitPrice: baseUnit },
+                ],
+              })
+              return
+            }
+            patch({ pricingMode })
+          }}
+          className="rounded mt-2 h-12 bg-card"
+        >
+          <option value="unit">Preço único por unidade</option>
+          <option value="packages">Pacotes promocionais</option>
+          <option value="ranges">Faixas por quantidade</option>
+        </Select>
+      </div>
 
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <CircleDollarSign size={14} className="text-emerald-500" />
           <Label className="text-sm text-muted-foreground">
-            Preço unitário
+            {value.pricingMode === 'packages'
+              ? 'Preço avulso (1 unidade)'
+              : 'Preço por unidade'}
           </Label>
         </div>
         <Input
@@ -154,16 +163,30 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
           icon={<span className="text-sm font-bold text-muted-foreground">R$</span>}
         />
         <p className="text-xs text-muted-foreground">
-          Valor cobrado por 1 unidade. Os pacotes abaixo vendem N unidades por
-          um preço fechado.
+          {value.pricingMode === 'packages'
+            ? 'Valor cobrado pela unidade avulsa, fora dos pacotes.'
+            : value.pricingMode === 'ranges'
+              ? 'Usado apenas se nenhuma faixa se aplicar. O preço real vem da tabela de faixas.'
+              : 'Valor cobrado por 1 unidade.'}
         </p>
 
-        <ProductPriceTiersField
-          basePrice={value.value}
-          tiers={value.priceTiers}
-          disabled={disabled}
-          onChange={(priceTiers) => patch({ priceTiers })}
-        />
+        {value.pricingMode === 'ranges' ? (
+          <ProductQuantityRangesField
+            basePrice={value.value}
+            ranges={value.quantityRanges}
+            disabled={disabled}
+            onChange={(quantityRanges) => patch({ quantityRanges })}
+          />
+        ) : null}
+
+        {value.pricingMode === 'packages' ? (
+          <ProductPriceTiersField
+            basePrice={value.value}
+            tiers={value.priceTiers}
+            disabled={disabled}
+            onChange={(priceTiers) => patch({ priceTiers })}
+          />
+        ) : null}
       </div>
 
       <div className="space-y-2">

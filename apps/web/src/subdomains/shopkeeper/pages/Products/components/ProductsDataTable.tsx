@@ -64,6 +64,7 @@ function ProductPrice({ product }: { product: Product }) {
     product.discountedValue !== undefined &&
     Number(product.discountedValue) < Number(product.value)
   const tierCount = product.priceTiers?.length ?? 0
+  const rangeCount = product.quantityRanges?.length ?? 0
 
   return (
     <div className="flex flex-col">
@@ -91,6 +92,11 @@ function ProductPrice({ product }: { product: Product }) {
         <span className="text-xs text-muted-foreground">
           {tierCount}{' '}
           {tierCount > 1 ? 'pacotes promocionais' : 'pacote promocional'}
+        </span>
+      ) : rangeCount > 0 ? (
+        <span className="text-xs text-muted-foreground">
+          {rangeCount}{' '}
+          {rangeCount > 1 ? 'faixas de preço' : 'faixa de preço'}
         </span>
       ) : null}
     </div>

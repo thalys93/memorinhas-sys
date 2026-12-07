@@ -12,6 +12,7 @@ import { resolveStorageUrl } from '@/lib/storage-upload';
 import { cn } from '@/lib/utils';
 import { useCartStore } from '@/store/use-cart-store';
 import type { Product, ProductTypeEntity, PublicProductFilters } from '@/types/api';
+import { quickAddPricing } from '@/lib/product-pricing';
 
 type FilterValues = {
   productTypeId: string;
@@ -260,27 +261,21 @@ export function ProductsCatalogPage() {
   const handleAdd = (product: Product) => {
     if (!store) return;
     setStoreId(store.id);
-    const hasOffer = Boolean(product.offer);
+    const pricing = quickAddPricing(product);
     addItem({
       productId: product.id,
       name: product.name,
-      value: product.discountedValue ?? Number(product.value),
-      originalValue: hasOffer ? Number(product.value) : undefined,
+      value: pricing.value,
+      originalValue: pricing.originalValue,
       offerName: product.offer?.name ?? null,
       discountPercent: product.offer?.discountPercent ?? null,
-      pricing: {
-        baseUnitPrice: Number(product.value),
-        packageQuantity: null,
-        packageTotalPrice: null,
-        discountPercent: product.offer?.discountPercent ?? null,
-      },
+      pricing: pricing.pricing,
       quantity: 1,
       priceTierId: null,
       packageQuantity: 1,
       packageLabel: null,
       freight: product.freight,
       isCustomizable: Boolean(product.productType?.isCustomizable),
-      customizableSlots: product.customizableSlots,
       imageUrl: product.product_imgs?.[0],
     });
   };
@@ -392,24 +387,25 @@ export function ProductsCatalogPage() {
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {products.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    name={product.name}
-                    typeName={product.productType?.name ?? ''}
-                    price={product.discountedValue ?? Number(product.value)}
-                    originalPrice={
-                      product.offer ? Number(product.value) : undefined
-                    }
-                    offerName={product.offer?.name}
-                    discountPercent={product.offer?.discountPercent}
-                    imageUrl={resolveStorageUrl(product.product_imgs?.[0])}
-                    slots={product.customizableSlots}
-                    freight={product.freight}
-                    to={`/produtos/${product.id}`}
-                    onAdd={() => handleAdd(product)}
-                  />
-                ))}
+                {products.map((product) => {
+                  const cardPricing = quickAddPricing(product)
+
+                  return (
+                    <ProductCard
+                      key={product.id}
+                      name={product.name}
+                      typeName={product.productType?.name ?? ''}
+                      price={cardPricing.value}
+                      originalPrice={cardPricing.originalValue}
+                      offerName={product.offer?.name}
+                      discountPercent={product.offer?.discountPercent}
+                      imageUrl={resolveStorageUrl(product.product_imgs?.[0])}
+                      freight={product.freight}
+                      to={`/produtos/${product.id}`}
+                      onAdd={() => handleAdd(product)}
+                    />
+                  )
+                })}
               </div>
             )}
 

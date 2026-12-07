@@ -12,7 +12,7 @@ export const productService = {
   list: (page = 1, limit = 50) =>
     api
       .get<PaginatedResponse<Product>>('/auth/products', {
-        params: { page, limit },
+        params: { page, limit, _t: Date.now() },
       })
       .then((r) => r.data),
 
@@ -30,7 +30,9 @@ export const productService = {
 
   getById: (id: string) =>
     api
-      .get<{ found: Product }>(`/auth/products/${id}`)
+      .get<{ found: Product }>(`/auth/products/${id}`, {
+        params: { _t: Date.now() },
+      })
       .then((r) => r.data.found),
 
   create: (payload: CreateProductPayload) =>

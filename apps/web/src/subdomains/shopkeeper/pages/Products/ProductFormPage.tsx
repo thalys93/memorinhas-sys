@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/use-auth-store'
 import {
-  useProducts,
+  useProduct,
   useCreateProduct,
   useUpdateProduct,
   useStore,
@@ -17,9 +17,11 @@ import {
   emptyProductFormState,
   priceTiersValidationError,
   productToFormState,
+  quantityRangesValidationError,
   revokePreviews,
   sanitizeAttributes,
   sanitizePriceTiers,
+  sanitizeQuantityRanges,
   type ProductFormState,
 } from './components/product-form-utils'
 
@@ -31,7 +33,10 @@ export const ProductFormPage = () => {
   const activeStoreId = useAuthStore((s) => s.activeStoreId)
   const setActiveStore = useAuthStore((s) => s.setActiveStore)
   const { data: store, isLoading: storeLoading, isError: storeError } = useStore()
-  const { data: productsData, isLoading } = useProducts()
+  const {
+    data: product,
+    isLoading: productLoading,
+  } = useProduct(id ?? '', !isNew)
   const createProduct = useCreateProduct()
   const updateProduct = useUpdateProduct()
 
@@ -51,17 +56,21 @@ export const ProductFormPage = () => {
       setReady(true)
       return
     }
-    if (!productsData?.items) return
-    const product = productsData.items.find((p) => p.id === id)
-    if (!product) {
+
+    if (productLoading) return
+
+    if (hydratedIdRef.current === id) {
       setReady(true)
       return
     }
-    if (hydratedIdRef.current === id) return
-    hydratedIdRef.current = id
-    setForm(productToFormState(product))
+
+    if (product) {
+      hydratedIdRef.current = id
+      setForm(productToFormState(product))
+    }
+
     setReady(true)
-  }, [id, isNew, productsData])
+  }, [id, isNew, product, productLoading])
 
   useEffect(() => {
     return () => revokePreviews(form.pendingPreviews)
@@ -81,9 +90,17 @@ export const ProductFormPage = () => {
     }
 
     const priceTiersError = priceTiersValidationError(form.priceTiers)
-    if (priceTiersError) {
+    if (form.pricingMode === 'packages' && priceTiersError) {
       toast(priceTiersError)
       return
+    }
+
+    if (form.pricingMode === 'ranges') {
+      const rangesError = quantityRangesValidationError(form.quantityRanges)
+      if (rangesError) {
+        toast(rangesError)
+        return
+      }
     }
 
     setSaving(true)
@@ -104,13 +121,21 @@ export const ProductFormPage = () => {
         name: form.name.trim(),
         value: form.value,
         productTypeId: form.productTypeId,
-        customizableSlots: form.customizableSlots || undefined,
         product_imgs,
         freight: form.freight,
         active: form.active,
         description: form.description.trim() || null,
         attributes: sanitizeAttributes(form.attributes),
-        priceTiers: sanitizePriceTiers(form.priceTiers),
+        priceTiers:
+          form.pricingMode === 'packages'
+            ? sanitizePriceTiers(form.priceTiers)
+            : [],
+        quantityRanges:
+          form.pricingMode === 'ranges'
+            ? sanitizeQuantityRanges(form.quantityRanges)
+            : [],
+        pricingMode: form.pricingMode,
+        unitsPerItem: form.unitsPerItem > 1 ? form.unitsPerItem : null,
       }
 
       revokePreviews(form.pendingPreviews)
@@ -146,11 +171,11 @@ export const ProductFormPage = () => {
     )
   }
 
-  if (!isNew && isLoading && !ready) {
+  if (!isNew && !ready) {
     return <p className="text-muted-foreground text-sm">Carregando produto...</p>
   }
 
-  if (!isNew && ready && !productsData?.items.find((p) => p.id === id)) {
+  if (!isNew && ready && !product) {
     return (
       <div className="space-y-4">
         <p className="text-muted-foreground text-sm">Produto não encontrado.</p>

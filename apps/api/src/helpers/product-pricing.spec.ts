@@ -1,5 +1,6 @@
 import {
   computePackagePricing,
+  computeRangePricing,
   resolveProductPackage,
 } from './product-pricing';
 
@@ -114,5 +115,81 @@ describe('computePackagePricing', () => {
       rawTotal: 36,
       total: 32.4,
     });
+  });
+});
+
+describe('computeRangePricing', () => {
+  const ranges = [
+    { minQuantity: 1, maxQuantity: 10, unitPrice: '3.00' },
+    { minQuantity: 11, maxQuantity: 20, unitPrice: '2.70' },
+    { minQuantity: 21, maxQuantity: null, unitPrice: '2.50' },
+  ];
+
+  it('uses the first range up to 10 units', () => {
+    expect(
+      computeRangePricing({
+        quantity: 10,
+        baseUnitValue: 4,
+        quantityRanges: ranges,
+      }),
+    ).toMatchObject({ totalUnits: 10, rawTotal: 30, total: 30 });
+  });
+
+  it('uses the second range from 11 to 20 units', () => {
+    expect(
+      computeRangePricing({
+        quantity: 12,
+        baseUnitValue: 4,
+        quantityRanges: ranges,
+      }),
+    ).toMatchObject({ totalUnits: 12, rawTotal: 32.4, total: 32.4 });
+  });
+
+  it('uses the open range from 21 units', () => {
+    expect(
+      computeRangePricing({
+        quantity: 25,
+        baseUnitValue: 4,
+        quantityRanges: ranges,
+      }),
+    ).toMatchObject({ totalUnits: 25, rawTotal: 62.5, total: 62.5 });
+  });
+
+  it('multiplies items by units per kit', () => {
+    // 1 item = 12 unidades → cai na faixa de 11 a 20.
+    expect(
+      computeRangePricing({
+        quantity: 1,
+        unitsPerItem: 12,
+        baseUnitValue: 4,
+        quantityRanges: ranges,
+      }),
+    ).toMatchObject({
+      unitsPerItem: 12,
+      totalUnits: 12,
+      rawTotal: 32.4,
+      unitValue: 32.4,
+    });
+  });
+
+  it('applies the offer discount to the unit price', () => {
+    expect(
+      computeRangePricing({
+        quantity: 10,
+        baseUnitValue: 4,
+        quantityRanges: ranges,
+        discountPercent: 10,
+      }),
+    ).toMatchObject({ rawTotal: 30, total: 27 });
+  });
+
+  it('falls back to the base price outside of any range', () => {
+    expect(
+      computeRangePricing({
+        quantity: 2,
+        baseUnitValue: 3.5,
+        quantityRanges: [{ minQuantity: 5, maxQuantity: 10, unitPrice: 2 }],
+      }),
+    ).toMatchObject({ totalUnits: 2, rawTotal: 7, total: 7 });
   });
 });

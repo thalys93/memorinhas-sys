@@ -39,6 +39,7 @@ export const queryKeys = {
     ['products', 'public', brand, id] as const,
   store: ['store', 'canonical'] as const,
   products: ['products'] as const,
+  product: (id: string) => ['products', 'detail', id] as const,
   productTypes: (page?: number) => ['product-types', page] as const,
   productTypesActive: ['product-types', 'active'] as const,
   productAttributeFields: (page?: number) =>
@@ -79,6 +80,16 @@ export function useProducts() {
   return useQuery({
     queryKey: queryKeys.products,
     queryFn: () => productService.list(),
+  });
+}
+
+export function useProduct(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.product(id),
+    queryFn: () => productService.getById(id),
+    enabled: Boolean(id) && enabled,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
@@ -182,7 +193,10 @@ export function useUpdateProduct() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateProductPayload }) =>
       productService.update(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.products }),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: queryKeys.products });
+      qc.invalidateQueries({ queryKey: queryKeys.product(vars.id) });
+    },
   });
 }
 
@@ -190,7 +204,10 @@ export function useDeleteProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => productService.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.products }),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: queryKeys.products });
+      qc.removeQueries({ queryKey: queryKeys.product(id) });
+    },
   });
 }
 

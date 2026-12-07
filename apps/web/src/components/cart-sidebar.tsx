@@ -264,11 +264,6 @@ export function CartSidebar() {
                     <div className="flex justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-medium truncate">{item.name}</p>
-                        {item.customizableSlots ? (
-                          <p className="text-xs text-muted-foreground">
-                            {item.customizableSlots} fotos
-                          </p>
-                        ) : null}
                         <p className="text-sm text-primary">
                           R$ {formatMoney(lineTotal)}
                           {showOriginal ? (

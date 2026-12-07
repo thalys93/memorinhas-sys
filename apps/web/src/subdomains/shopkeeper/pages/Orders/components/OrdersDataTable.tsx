@@ -337,8 +337,21 @@ export function OrdersDataTable({ orders }: OrdersDataTableProps) {
     [navigate],
   )
 
+  const sortedOrders = useMemo(() => {
+    return [...orders].sort((a, b) => {
+      const pendingDiff =
+        Number(a.status !== 'pending') - Number(b.status !== 'pending')
+
+      if (pendingDiff !== 0) return pendingDiff
+
+      return (
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+    })
+  }, [orders])
+
   const table = useReactTable({
-    data: orders,
+    data: sortedOrders,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
@@ -346,11 +359,18 @@ export function OrdersDataTable({ orders }: OrdersDataTableProps) {
     getSortedRowModel: getSortedRowModel(),
   })
 
+  // Depois da ordenação da coluna, mantém os pendentes no topo.
+  const tableRows = table.getRowModel().rows
+  const displayRows = [
+    ...tableRows.filter((row) => row.original.status === 'pending'),
+    ...tableRows.filter((row) => row.original.status !== 'pending'),
+  ]
+
   return (
     <>
       <div className="grid grid-cols-1 gap-3 md:hidden">
-        {orders.length ? (
-          orders.map((order) => (
+        {sortedOrders.length ? (
+          sortedOrders.map((order) => (
             <div
               key={order.id}
               className="rounded-sm border bg-card p-4 space-y-3"
@@ -424,8 +444,8 @@ export function OrdersDataTable({ orders }: OrdersDataTableProps) {
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
+            {displayRows.length ? (
+              displayRows.map((row) => (
                 <TableRow
                   key={row.id}
                   className="cursor-default"

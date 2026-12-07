@@ -17,7 +17,6 @@ export type CartItem = {
   quantity: number;
   freight: boolean;
   isCustomizable: boolean;
-  customizableSlots?: number | null;
   priceTierId?: string | null;
   packageQuantity?: number;
   packageLabel?: string | null;

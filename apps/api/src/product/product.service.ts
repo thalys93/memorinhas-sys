@@ -12,15 +12,18 @@ import { OfferService } from 'src/offer/offer.service';
 import { ProductType } from 'src/product-types/entities/product-type.entity';
 import { ProductAttributeField } from 'src/product-attribute-fields/entities/product-attribute-field.entity';
 import { ProductAttributeFieldType } from 'src/enums/ProductAttributeFieldType';
+import { ProductPricingMode } from 'src/enums/ProductPricingMode';
 import { roundMoney } from 'src/helpers/offer-pricing';
 import { Product } from './entities/product.entity';
 import { ProductPriceTier } from './entities/product-price-tier.entity';
+import { ProductQuantityRange } from './entities/product-quantity-range.entity';
 import {
   CreateProductDto,
   ProductAttributeDto,
   ProductAttributeType,
   ProductAttributeValue,
   ProductPriceTierDto,
+  ProductQuantityRangeDto,
 } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 
@@ -55,6 +58,8 @@ export class ProductService {
     private readonly attributeFieldRepository: Repository<ProductAttributeField>,
     @InjectRepository(ProductPriceTier)
     private readonly priceTierRepository: Repository<ProductPriceTier>,
+    @InjectRepository(ProductQuantityRange)
+    private readonly quantityRangeRepository: Repository<ProductQuantityRange>,
     private readonly storeService: StoreService,
     private readonly offerService: OfferService,
   ) {}
@@ -71,6 +76,7 @@ export class ProductService {
       .leftJoinAndSelect('product.store', 'store')
       .leftJoinAndSelect('product.productType', 'productType')
       .leftJoinAndSelect('product.priceTiers', 'priceTier')
+      .leftJoinAndSelect('product.quantityRanges', 'quantityRange')
       .andWhere('store.id = :storeId', { storeId: store.id });
 
     this.applyFilters(queryBuilder, filters);
@@ -90,6 +96,7 @@ export class ProductService {
       .leftJoinAndSelect('product.store', 'store')
       .leftJoinAndSelect('product.productType', 'productType')
       .leftJoinAndSelect('product.priceTiers', 'priceTier')
+      .leftJoinAndSelect('product.quantityRanges', 'quantityRange')
       .andWhere('store.brand_url = :brandUrl', { brandUrl })
       .andWhere('product.active = :active', { active: true });
 
@@ -103,7 +110,7 @@ export class ProductService {
   async findOne(id: string, authUser: AuthUser) {
     const product = await this.productRepository.findOne({
       where: { id },
-      relations: ['store', 'productType', 'priceTiers'],
+      relations: ['store', 'productType', 'priceTiers', 'quantityRanges'],
     });
 
     if (!product) {
@@ -126,6 +133,7 @@ export class ProductService {
       .leftJoinAndSelect('product.store', 'store')
       .leftJoinAndSelect('product.productType', 'productType')
       .leftJoinAndSelect('product.priceTiers', 'priceTier')
+      .leftJoinAndSelect('product.quantityRanges', 'quantityRange')
       .where('product.id = :id', { id })
       .andWhere('store.brand_url = :brandUrl', { brandUrl })
       .andWhere('product.active = :active', { active: true })
@@ -145,25 +153,34 @@ export class ProductService {
 
     const productType = await this.resolveProductType(
       createProductDto.productTypeId,
-      createProductDto.customizableSlots,
     );
 
     const {
       productTypeId: _productTypeId,
       attributes,
       priceTiers,
+      quantityRanges,
       ...productData
     } = createProductDto;
 
+    const pricingMode = this.resolvePricingMode(createProductDto);
+    const normalizedRanges = this.normalizeQuantityRanges(quantityRanges);
+
+    if (pricingMode === ProductPricingMode.Ranges && !normalizedRanges.length) {
+      throw new BadRequestException('api.product.quantity_range.required');
+    }
+
     const product = this.productRepository.create({
       ...productData,
+      pricingMode,
+      unitsPerItem: createProductDto.unitsPerItem ?? null,
       attributes: await this.normalizeAttributes(attributes),
       priceTiers: this.normalizePriceTiers(priceTiers).map((tier) =>
         this.priceTierRepository.create(tier),
       ),
-      customizableSlots: productType.isCustomizable
-        ? createProductDto.customizableSlots!
-        : null,
+      quantityRanges: normalizedRanges.map((range) =>
+        this.quantityRangeRepository.create(range),
+      ),
       store,
       productType,
     });
@@ -179,7 +196,7 @@ export class ProductService {
   ) {
     const product = await this.productRepository.findOne({
       where: { id },
-      relations: ['store', 'productType', 'priceTiers'],
+      relations: ['store', 'productType', 'priceTiers', 'quantityRanges'],
     });
 
     if (!product) {
@@ -191,40 +208,47 @@ export class ProductService {
       throw new NotFoundException('api.product.not.found');
     }
 
-    const { productTypeId, customizableSlots, attributes, priceTiers, ...rest } =
-      updateProductDto;
+    const {
+      productTypeId,
+      attributes,
+      priceTiers,
+      quantityRanges,
+      pricingMode,
+      unitsPerItem,
+      ...rest
+    } = updateProductDto;
 
     Object.assign(product, rest);
+
+    if (pricingMode !== undefined) {
+      product.pricingMode = pricingMode;
+    }
+
+    if (unitsPerItem !== undefined) {
+      product.unitsPerItem = unitsPerItem ?? null;
+    }
 
     if (attributes !== undefined) {
       product.attributes = await this.normalizeAttributes(attributes);
     }
 
     if (productTypeId) {
-      const productType = await this.resolveProductType(
-        productTypeId,
-        customizableSlots ?? product.customizableSlots ?? undefined,
-      );
-      product.productType = productType;
-      product.customizableSlots = productType.isCustomizable
-        ? (customizableSlots ?? product.customizableSlots)
-        : null;
-
-      if (productType.isCustomizable && !product.customizableSlots) {
-        throw new BadRequestException(
-          'api.product.customizable_slots.required',
-        );
-      }
-    } else if (customizableSlots !== undefined) {
-      if (product.productType.isCustomizable) {
-        product.customizableSlots = customizableSlots;
-      } else {
-        product.customizableSlots = null;
-      }
+      product.productType = await this.resolveProductType(productTypeId);
     }
 
     if (priceTiers !== undefined) {
       await this.replacePriceTiers(product, priceTiers);
+    }
+
+    if (quantityRanges !== undefined) {
+      await this.replaceQuantityRanges(product, quantityRanges);
+    }
+
+    if (
+      product.pricingMode === ProductPricingMode.Ranges &&
+      !(product.quantityRanges ?? []).length
+    ) {
+      throw new BadRequestException('api.product.quantity_range.required');
     }
 
     await this.productRepository.save(product);
@@ -288,20 +312,13 @@ export class ProductService {
     }
   }
 
-  private async resolveProductType(
-    productTypeId: string,
-    customizableSlots?: number,
-  ) {
+  private async resolveProductType(productTypeId: string) {
     const productType = await this.productTypeRepository.findOne({
       where: { id: productTypeId, active: true },
     });
 
     if (!productType) {
       throw new NotFoundException('api.product_type.not.found');
-    }
-
-    if (productType.isCustomizable && !customizableSlots) {
-      throw new BadRequestException('api.product.customizable_slots.required');
     }
 
     return productType;
@@ -366,6 +383,119 @@ export class ProductService {
       })
       .sort((a, b) => a.quantity - b.quantity)
       .map((tier, index) => ({ ...tier, sortOrder: index }));
+  }
+
+  private resolvePricingMode(dto: {
+    pricingMode?: ProductPricingMode;
+    priceTiers?: ProductPriceTierDto[];
+    quantityRanges?: ProductQuantityRangeDto[];
+  }): ProductPricingMode {
+    if (dto.pricingMode) {
+      return dto.pricingMode;
+    }
+
+    if (dto.quantityRanges?.length) {
+      return ProductPricingMode.Ranges;
+    }
+
+    if (dto.priceTiers?.length) {
+      return ProductPricingMode.Packages;
+    }
+
+    return ProductPricingMode.Unit;
+  }
+
+  private async replaceQuantityRanges(
+    product: Product,
+    ranges: ProductQuantityRangeDto[],
+  ) {
+    const normalized = this.normalizeQuantityRanges(ranges);
+
+    // Semântica de substituição: o painel envia sempre a lista completa.
+    await this.quantityRangeRepository.delete({ product: { id: product.id } });
+
+    product.quantityRanges = normalized.map((range) =>
+      this.quantityRangeRepository.create({ ...range, product }),
+    );
+  }
+
+  private normalizeQuantityRanges(
+    ranges?: ProductQuantityRangeDto[],
+  ): Array<{
+    minQuantity: number;
+    maxQuantity: number | null;
+    unitPrice: number;
+    sortOrder: number;
+  }> {
+    if (!ranges?.length) {
+      return [];
+    }
+
+    const normalized = [...ranges]
+      .map((range) => {
+        const minQuantity = Number(range.minQuantity);
+        const maxQuantity =
+          range.maxQuantity === undefined ||
+          range.maxQuantity === null ||
+          String(range.maxQuantity).trim() === ''
+            ? null
+            : Number(range.maxQuantity);
+        const unitPrice = Number(range.unitPrice);
+
+        if (!Number.isInteger(minQuantity) || minQuantity < 1) {
+          throw new BadRequestException(
+            'api.product.quantity_range.min.invalid',
+          );
+        }
+
+        if (
+          maxQuantity !== null &&
+          (!Number.isInteger(maxQuantity) || maxQuantity < minQuantity)
+        ) {
+          throw new BadRequestException(
+            'api.product.quantity_range.max.invalid',
+          );
+        }
+
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+          throw new BadRequestException(
+            'api.product.quantity_range.price.invalid',
+          );
+        }
+
+        return {
+          minQuantity,
+          maxQuantity,
+          unitPrice: roundMoney(unitPrice),
+        };
+      })
+      .sort((a, b) => a.minQuantity - b.minQuantity);
+
+    for (let index = 0; index < normalized.length; index += 1) {
+      const range = normalized[index];
+      const previous = normalized[index - 1];
+
+      if (
+        previous &&
+        (previous.maxQuantity === null ||
+          range.minQuantity <= previous.maxQuantity)
+      ) {
+        throw new BadRequestException(
+          'api.product.quantity_range.overlap',
+        );
+      }
+
+      if (range.maxQuantity === null && index !== normalized.length - 1) {
+        throw new BadRequestException(
+          'api.product.quantity_range.open.must_be_last',
+        );
+      }
+    }
+
+    return normalized.map((range, index) => ({
+      ...range,
+      sortOrder: index,
+    }));
   }
 
   private async normalizeAttributes(

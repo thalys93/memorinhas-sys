@@ -2,7 +2,7 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import { Bold, Italic, Link as LinkIcon, List, ListOrdered } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 type RichTextEditorProps = {
@@ -45,6 +45,14 @@ export function RichTextEditor({
   onChange,
   disabled,
 }: RichTextEditorProps) {
+  // O `useEditor` captura os callbacks da primeira renderização. O ref garante
+  // que o editor sempre grave no estado atual do formulário.
+  const onChangeRef = useRef(onChange)
+
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -64,7 +72,7 @@ export function RichTextEditor({
     editable: !disabled,
     onUpdate: ({ editor: ed }) => {
       const html = ed.isEmpty ? '' : ed.getHTML()
-      onChange(html)
+      onChangeRef.current(html)
     },
     editorProps: {
       attributes: {

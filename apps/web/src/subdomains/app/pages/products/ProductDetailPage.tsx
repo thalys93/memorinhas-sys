@@ -11,15 +11,31 @@ import { productTypeLabel } from '@/lib/product-utils'
 import {
   applyDiscountPercent,
   computePackagePricing,
+  computeRangePricing,
   packageLabel,
+  quantityRangeLabel,
   sortPriceTiers,
+  sortQuantityRanges,
   type CartPricing,
 } from '@/lib/product-pricing'
 import { resolveStorageUrl } from '@/lib/storage-upload'
 import { useCartStore } from '@/store/use-cart-store'
 import { colorLabelFromHex } from '@/components/color-picker'
 import { cn } from '@/lib/utils'
-import type { Product, ProductAttribute, ProductPriceTier } from '@/types/api'
+import type {
+  Product,
+  ProductAttribute,
+  ProductPriceTier,
+  ProductPricingMode,
+  ProductQuantityRange,
+} from '@/types/api'
+
+function resolveProductPricingMode(product: Product): ProductPricingMode {
+  if (product.pricingMode) return product.pricingMode
+  if (product.priceTiers?.length) return 'packages'
+  if (product.quantityRanges?.length) return 'ranges'
+  return 'unit'
+}
 
 function buildCartItemPayload(
   product: Product,
@@ -30,19 +46,45 @@ function buildCartItemPayload(
   const discountPercent = product.offer
     ? Number(product.offer.discountPercent)
     : null
+  const pricingMode = resolveProductPricingMode(product)
+  const unitsPerItem = Math.max(1, Number(product.unitsPerItem) || 1)
+  const quantityRanges =
+    pricingMode === 'ranges' ? sortQuantityRanges(product.quantityRanges) : null
   const pricing: CartPricing = {
     baseUnitPrice,
     packageQuantity: tier ? Number(tier.quantity) : null,
     packageTotalPrice: tier ? Number(tier.totalPrice) : null,
+    unitsPerItem,
+    quantityRanges,
     discountPercent,
   }
-  const computed = computePackagePricing({ ...pricing, quantity })
+
+  const rangePricing = quantityRanges?.length
+    ? computeRangePricing({
+        quantity,
+        unitsPerItem,
+        baseUnitPrice,
+        quantityRanges,
+        discountPercent,
+      })
+    : null
+  const packagePricing = rangePricing
+    ? null
+    : computePackagePricing({ ...pricing, quantity })
+  const lineTotal = rangePricing?.total ?? packagePricing!.total
+  const rawLineTotal = rangePricing
+    ? rangePricing.rawTotal
+    : computePackagePricing({
+        ...pricing,
+        quantity,
+        discountPercent: null,
+      }).total
 
   return {
     productId: product.id,
     name: product.name,
-    value: computed.total,
-    originalValue: computed.rawTotal,
+    value: quantity ? lineTotal / quantity : lineTotal,
+    originalValue: quantity ? rawLineTotal / quantity : rawLineTotal,
     offerName: product.offer?.name ?? null,
     discountPercent,
     quantity,
@@ -52,7 +94,6 @@ function buildCartItemPayload(
     pricing,
     freight: product.freight,
     isCustomizable: Boolean(product.productType?.isCustomizable),
-    customizableSlots: product.customizableSlots,
     imageUrl: resolveStorageUrl(product.product_imgs?.[0]),
   }
 }
@@ -173,19 +214,29 @@ export function ProductDetailPage() {
   )
   const selectedUrl = images[activeImage] ?? images[0]
   const showImage = !!selectedUrl && !imageBroken
-  const attributes = (product.attributes ?? []).filter((row) => {
-    if (!row.label?.trim()) return false
-    if (row.type === 'boolean') return typeof row.value === 'boolean'
-    if (Array.isArray(row.value)) return row.value.length > 0
-    if (typeof row.value === 'number') return Number.isFinite(row.value)
-    return String(row.value ?? '').trim().length > 0
-  })
+  const attributes = (product.attributes ?? [])
+    .filter((row) => {
+      if (!row.label?.trim()) return false
+      if (row.type === 'boolean') return typeof row.value === 'boolean'
+      if (Array.isArray(row.value)) return row.value.length > 0
+      if (typeof row.value === 'number') return Number.isFinite(row.value)
+      return String(row.value ?? '').trim().length > 0
+    })
+    // O atributo "Destacado" aparece sempre primeiro, independente da ordem
+    // em que foi salvo. A ordenação é estável dentro de cada grupo.
+    .sort(
+      (a, b) => Number(Boolean(b.highlight)) - Number(Boolean(a.highlight)),
+    )
   const descriptionHtml = product.description
     ? DOMPurify.sanitize(product.description)
     : ''
   const isCustomizable = Boolean(product.productType?.isCustomizable)
+  const pricingMode = resolveProductPricingMode(product)
   const tiers = sortPriceTiers(product.priceTiers)
   const hasTiers = tiers.length > 0
+  const quantityRanges = sortQuantityRanges(product.quantityRanges)
+  const isRangePricing = pricingMode === 'ranges' && quantityRanges.length > 0
+  const unitsPerItem = Math.max(1, Number(product.unitsPerItem) || 1)
   const baseValue = Number(product.value)
   const discountPercent = product.offer
     ? Number(product.offer.discountPercent)
@@ -200,25 +251,47 @@ export function ProductDetailPage() {
     packageTotalPrice: selectedTier ? Number(selectedTier.totalPrice) : null,
     discountPercent,
   }
-  const purchaseQuantity = isCustomizable
-    ? selectedTier
-      ? packageQuantity
-      : 1
-    : quantity
-  const computed = computePackagePricing({
-    ...pricingInput,
-    quantity: purchaseQuantity,
-  })
-  const totalPrice = computed.total
-  const rawTotal = computed.rawTotal
+  const purchaseQuantity = quantity
+  const rangeComputed = isRangePricing
+    ? computeRangePricing({
+        quantity: purchaseQuantity,
+        unitsPerItem,
+        baseUnitPrice: baseValue,
+        quantityRanges,
+        discountPercent,
+      })
+    : null
+  const computed = rangeComputed
+    ? null
+    : computePackagePricing({
+        ...pricingInput,
+        quantity: purchaseQuantity,
+      })
+  const totalPrice = rangeComputed?.total ?? computed!.total
+  const rawTotal = rangeComputed?.rawTotal ?? computed!.rawTotal
   const hasOffer = totalPrice < rawTotal
-  const minQuantity = selectedTier ? packageQuantity : 1
+  const minQuantity =
+    !isRangePricing && selectedTier ? packageQuantity : 1
   const unitPriceLabel = purchaseQuantity
     ? totalPrice / purchaseQuantity
     : 0
+  const rangeUnitPrice = rangeComputed?.unitPrice ?? 0
+  const purchaseUnits =
+    rangeComputed?.totalUnits ??
+    (selectedTier ? purchaseQuantity * packageQuantity : purchaseQuantity)
+  const currentRange = isRangePricing
+    ? (quantityRanges.find((range) => {
+        const min = Number(range.minQuantity)
+        const max =
+          range.maxQuantity === null || range.maxQuantity === undefined
+            ? null
+            : Number(range.maxQuantity)
+        return purchaseUnits >= min && (max === null || purchaseUnits <= max)
+      }) ?? null)
+    : null
 
   const breakdownParts: string[] = []
-  if (selectedTier) {
+  if (computed && selectedTier) {
     if (computed.packageCount > 0) {
       breakdownParts.push(
         `${computed.packageCount} ${
@@ -241,6 +314,14 @@ export function ProductDetailPage() {
     // A quantidade acompanha o pacote: 1 un → 1, pacote de 14 → 14.
     // O cliente só aumenta depois, se quiser.
     setQuantity(tier ? Number(tier.quantity) : 1)
+  }
+
+  const selectRange = (range: ProductQuantityRange) => {
+    const minItems = Math.max(
+      1,
+      Math.ceil(Number(range.minQuantity) / unitsPerItem),
+    )
+    setQuantity(minItems)
   }
 
   const handleAdd = () => {
@@ -319,9 +400,6 @@ export function ProductDetailPage() {
               <div className="space-y-2">
                 <p className="text-label text-muted-foreground uppercase tracking-wider">
                   {productTypeLabel(product.productType?.name)}
-                  {product.customizableSlots
-                    ? ` · ${product.customizableSlots} fotos`
-                    : ''}
                 </p>
                 <h1 className="text-section-title text-foreground leading-snug">
                   {product.name}
@@ -348,7 +426,7 @@ export function ProductDetailPage() {
                         className={cn(
                           'flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-8 py-3',
                           row.highlight &&
-                            'my-1 rounded-lg border border-primary/30 bg-primary/5 px-3',
+                            'my-5 rounded-lg border border-primary/30 bg-primary/5 px-3',
                         )}
                       >
                         <dt className={cn("sm:w-40 shrink-0 text-sm font-medium text-foreground", row.highlight && "text-lg")}>
@@ -393,19 +471,33 @@ export function ProductDetailPage() {
                     R$ {formatMoney(totalPrice)}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {selectedTier
-                      ? breakdown
-                        ? `${breakdown} · `
-                        : ''
-                      : purchaseQuantity > 1
-                        ? `${purchaseQuantity} un · `
-                        : ''}
-                    R$ {formatMoney(unitPriceLabel)}/un
+                    {isRangePricing ? (
+                      <>
+                        {unitsPerItem > 1
+                          ? `${purchaseQuantity} ${
+                              purchaseQuantity > 1 ? 'itens' : 'item'
+                            } · `
+                          : ''}
+                        {purchaseUnits} un · R${' '}
+                        {formatMoney(rangeUnitPrice)}/un
+                      </>
+                    ) : (
+                      <>
+                        {selectedTier
+                          ? breakdown
+                            ? `${breakdown} · `
+                            : ''
+                          : purchaseQuantity > 1
+                            ? `${purchaseQuantity} un · `
+                            : ''}
+                        R$ {formatMoney(unitPriceLabel)}/un
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
 
-              {hasTiers ? (
+              {hasTiers && pricingMode === 'packages' ? (
                 <section className="space-y-2">
                   <h2 className="text-card-title text-foreground">
                     Pacotes promocionais
@@ -497,6 +589,56 @@ export function ProductDetailPage() {
                 </section>
               ) : null}
 
+              {isRangePricing ? (
+                <section className="space-y-2">
+                  <h2 className="text-card-title text-foreground">
+                    Preço por quantidade
+                  </h2>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {quantityRanges.map((range) => {
+                      const active = currentRange === range
+                      const rangePrice = applyDiscountPercent(
+                        Number(range.unitPrice),
+                        discountPercent,
+                      )
+
+                      return (
+                        <button
+                          key={range.id ?? range.minQuantity}
+                          type="button"
+                          onClick={() => selectRange(range)}
+                          className={cn(
+                            'rounded-lg border p-3 text-left transition-colors',
+                            active
+                              ? 'border-primary bg-primary/5'
+                              : 'border-border/60 bg-card hover:border-primary/40',
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">
+                              {quantityRangeLabel(range)}
+                            </span>
+                            <span className="text-sm font-semibold text-primary">
+                              R$ {formatMoney(rangePrice)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            por unidade
+                          </p>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    O preço por unidade é aplicado automaticamente conforme a
+                    quantidade total.
+                    {unitsPerItem > 1
+                      ? ` Cada item contém ${unitsPerItem} unidades.`
+                      : ''}
+                  </p>
+                </section>
+              ) : null}
+
               <div className="flex gap-3 items-start">
                 <Truck
                   size={20}
@@ -522,40 +664,54 @@ export function ProductDetailPage() {
                 </div>
               </div>
 
-              {!isCustomizable ? (
-                <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3">
-                  <div>
-                    <p className="text-sm font-medium">Unidades</p>
-                    <p className="text-xs text-muted-foreground">
-                      Total: R$ {formatMoney(totalPrice)} · {purchaseQuantity}{' '}
-                      un
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full"
-                      disabled={quantity <= minQuantity}
-                      onClick={() =>
-                        setQuantity((q) => Math.max(minQuantity, q - 1))
-                      }
-                    >
-                      <Minus size={14} />
-                    </Button>
-                    <span className="w-10 text-center text-sm font-semibold">
-                      {quantity}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full"
-                      onClick={() => setQuantity((q) => q + 1)}
-                    >
-                      <Plus size={14} />
-                    </Button>
-                  </div>
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3">
+                <div>
+                  <p className="text-sm font-medium">
+                    {unitsPerItem > 1 ? 'Itens' : 'Unidades'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Total: R$ {formatMoney(totalPrice)} · {purchaseQuantity}{' '}
+                    {unitsPerItem > 1 ? 'itens' : 'un'}
+                    {unitsPerItem > 1
+                      ? ` (${purchaseUnits} un · ${unitsPerItem} un por item)`
+                      : ''}
+                  </p>
                 </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 rounded-full"
+                    disabled={quantity <= minQuantity}
+                    onClick={() =>
+                      setQuantity((q) => Math.max(minQuantity, q - 1))
+                    }
+                  >
+                    <Minus size={14} />
+                  </Button>
+                  <span className="w-10 text-center text-sm font-semibold">
+                    {quantity}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 rounded-full"
+                    onClick={() => setQuantity((q) => q + 1)}
+                  >
+                    <Plus size={14} />
+                  </Button>
+                </div>
+              </div>
+
+              {isCustomizable ? (
+                <p className="text-xs text-muted-foreground">
+                  Você poderá enviar {purchaseUnits}{' '}
+                  {purchaseUnits > 1 ? 'fotos' : 'foto'} (
+                  {unitsPerItem > 1
+                    ? `1 por unidade, ${unitsPerItem} un por item`
+                    : '1 por unidade'}
+                  ).
+                </p>
               ) : null}
 
               <div className="flex flex-col sm:flex-row gap-3 pt-1">

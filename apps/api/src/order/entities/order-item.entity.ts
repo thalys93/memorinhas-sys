@@ -35,6 +35,9 @@ export class OrderItem {
   @Column({ name: 'loose_quantity', type: 'int', default: 0 })
   looseQuantity: number;
 
+  @Column({ name: 'units_per_item', type: 'int', default: 1 })
+  unitsPerItem: number;
+
   @Column({
     name: 'package_label',
     type: 'varchar',

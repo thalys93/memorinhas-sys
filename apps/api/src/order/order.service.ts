@@ -11,10 +11,12 @@ import { AuthUser } from 'src/auth/interfaces/auth-user.interface';
 import { FulfillmentMode } from 'src/enums/FulfillmentMode';
 import { FreightType } from 'src/enums/FreightType';
 import { OrderStatus } from 'src/enums/OrderStatus';
+import { ProductPricingMode } from 'src/enums/ProductPricingMode';
 import { MailService, OrderMailPayload } from 'src/mail/mail.service';
 import { roundMoney } from 'src/helpers/offer-pricing';
 import {
   computePackagePricing,
+  computeRangePricing,
   resolveProductPackage,
 } from 'src/helpers/product-pricing';
 import { OfferService } from 'src/offer/offer.service';
@@ -58,7 +60,7 @@ export class OrderService {
     const productIds = dto.items.map((item) => item.productId);
     const products = await this.productRepository.find({
       where: { id: In(productIds) },
-      relations: ['store', 'priceTiers'],
+      relations: ['store', 'priceTiers', 'quantityRanges'],
     });
 
     if (products.length !== new Set(productIds).size) {
@@ -86,41 +88,84 @@ export class OrderService {
 
     const orderItems = dto.items.map((item) => {
       const product = productById.get(item.productId)!;
-      const resolved = resolveProductPackage(
-        product.value,
-        product.priceTiers,
-        item.priceTierId,
-      );
-
-      if (!resolved) {
-        throw new BadRequestException('api.product.price_tier.invalid');
-      }
-
       const offer = offersByProduct.get(product.id);
       const discountPercent = offer ? Number(offer.discountPercent) : null;
-      const pricing = computePackagePricing({
-        quantity: item.quantity,
-        baseUnitValue: product.value,
-        packageQuantity: resolved.packageQuantity,
-        packageTotalPrice: resolved.totalPrice,
-        discountPercent,
-      });
+      const useRanges =
+        product.pricingMode === ProductPricingMode.Ranges &&
+        Boolean(product.quantityRanges?.length);
 
-      discountAmount += pricing.rawTotal - pricing.total;
-      subtotal += pricing.total;
+      let linePricing: {
+        packageQuantity: number;
+        packageCount: number;
+        looseQuantity: number;
+        packageLabel: string | null;
+        unitsPerItem: number;
+        unitValue: number;
+        originalUnitValue: number;
+        lineTotal: number;
+        originalLineTotal: number;
+      };
+
+      if (useRanges) {
+        const rangePricing = computeRangePricing({
+          quantity: item.quantity,
+          unitsPerItem: product.unitsPerItem,
+          baseUnitValue: product.value,
+          quantityRanges: product.quantityRanges,
+          discountPercent,
+        });
+
+        linePricing = {
+          packageQuantity: 1,
+          packageCount: 0,
+          looseQuantity: 0,
+          packageLabel: null,
+          unitsPerItem: rangePricing.unitsPerItem,
+          unitValue: rangePricing.unitValue,
+          originalUnitValue: rangePricing.originalUnitValue,
+          lineTotal: rangePricing.total,
+          originalLineTotal: rangePricing.rawTotal,
+        };
+      } else {
+        const resolved = resolveProductPackage(
+          product.value,
+          product.priceTiers,
+          item.priceTierId,
+        );
+
+        if (!resolved) {
+          throw new BadRequestException('api.product.price_tier.invalid');
+        }
+
+        const pricing = computePackagePricing({
+          quantity: item.quantity,
+          baseUnitValue: product.value,
+          packageQuantity: resolved.packageQuantity,
+          packageTotalPrice: resolved.totalPrice,
+          discountPercent,
+        });
+
+        linePricing = {
+          packageQuantity: resolved.packageQuantity,
+          packageCount: pricing.packageCount,
+          looseQuantity: pricing.looseQuantity,
+          packageLabel: resolved.tier?.label?.trim() || null,
+          unitsPerItem: 1,
+          unitValue: pricing.unitValue,
+          originalUnitValue: pricing.originalUnitValue,
+          lineTotal: pricing.total,
+          originalLineTotal: pricing.rawTotal,
+        };
+      }
+
+      discountAmount += linePricing.originalLineTotal - linePricing.lineTotal;
+      subtotal += linePricing.lineTotal;
       if (!product.freight) allFree = false;
 
       return this.orderItemRepository.create({
         product,
         quantity: item.quantity,
-        packageQuantity: resolved.packageQuantity,
-        packageCount: pricing.packageCount,
-        looseQuantity: pricing.looseQuantity,
-        packageLabel: resolved.tier?.label?.trim() || null,
-        unitValue: pricing.unitValue,
-        originalUnitValue: pricing.originalUnitValue,
-        lineTotal: pricing.total,
-        originalLineTotal: pricing.rawTotal,
+        ...linePricing,
         discountPercent,
         offerName: offer?.name ?? null,
         freight: product.freight,

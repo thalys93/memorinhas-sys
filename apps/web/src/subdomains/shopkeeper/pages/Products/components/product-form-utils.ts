@@ -1,6 +1,12 @@
-import type { Product, ProductAttribute, ProductPriceTier, ProductTypeEntity } from '@/types/api'
-import { kitNameFromQuantity } from '@/lib/product-utils'
-import { roundMoney, sortPriceTiers } from '@/lib/product-pricing'
+import type {
+  Product,
+  ProductAttribute,
+  ProductPricingMode,
+  ProductPriceTier,
+  ProductQuantityRange,
+  ProductTypeEntity,
+} from '@/types/api'
+import { roundMoney, sortPriceTiers, sortQuantityRanges } from '@/lib/product-pricing'
 import { normalizeHex } from '@/lib/theme-color'
 
 export type ProductFormState = {
@@ -10,12 +16,21 @@ export type ProductFormState = {
   product_imgs: string[]
   freight: boolean
   active: boolean
-  customizableSlots: number
   description: string
   attributes: ProductAttribute[]
   priceTiers: ProductPriceTier[]
+  pricingMode: ProductPricingMode
+  unitsPerItem: number
+  quantityRanges: ProductQuantityRange[]
   pendingFiles: File[]
   pendingPreviews: string[]
+}
+
+export function inferPricingMode(product: Product): ProductPricingMode {
+  if (product.pricingMode) return product.pricingMode
+  if (product.priceTiers?.length) return 'packages'
+  if (product.quantityRanges?.length) return 'ranges'
+  return 'unit'
 }
 
 export function productToFormState(product: Product): ProductFormState {
@@ -26,7 +41,6 @@ export function productToFormState(product: Product): ProductFormState {
     product_imgs: product.product_imgs ?? [],
     freight: Boolean(product.freight),
     active: product.active ?? true,
-    customizableSlots: product.customizableSlots ?? 0,
     description: product.description ?? '',
     attributes: product.attributes ?? [],
     priceTiers: sortPriceTiers(product.priceTiers).map(
@@ -36,6 +50,9 @@ export function productToFormState(product: Product): ProductFormState {
         label: label ?? null,
       }),
     ),
+    pricingMode: inferPricingMode(product),
+    unitsPerItem: Number(product.unitsPerItem ?? 0),
+    quantityRanges: sortQuantityRanges(product.quantityRanges),
     pendingFiles: [],
     pendingPreviews: [],
   }
@@ -45,16 +62,18 @@ export function emptyProductFormState(
   defaultType?: ProductTypeEntity,
 ): ProductFormState {
   return {
-    name: defaultType?.isCustomizable ? kitNameFromQuantity(0) : '',
+    name: '',
     value: 0,
     productTypeId: defaultType?.id ?? '',
     product_imgs: [],
     freight: false,
     active: true,
-    customizableSlots: 0,
     description: '',
     attributes: [],
     priceTiers: [],
+    pricingMode: 'unit',
+    unitsPerItem: 0,
+    quantityRanges: [],
     pendingFiles: [],
     pendingPreviews: [],
   }
@@ -129,6 +148,73 @@ export function sanitizePriceTiers(tiers: ProductPriceTier[]) {
     totalPrice: roundMoney(Number(totalPrice)),
     label: label?.trim() || null,
   }))
+}
+
+export function sanitizeQuantityRanges(ranges: ProductQuantityRange[]) {
+  return sortQuantityRanges(ranges).map(
+    ({ minQuantity, maxQuantity, unitPrice }) => ({
+      minQuantity: Number(minQuantity),
+      maxQuantity:
+        maxQuantity === null || maxQuantity === undefined
+          ? null
+          : Number(maxQuantity),
+      unitPrice: roundMoney(Number(unitPrice)),
+    }),
+  )
+}
+
+export function quantityRangesValidationError(
+  ranges: ProductQuantityRange[],
+): string | null {
+  if (!ranges.length) {
+    return 'Informe ao menos uma faixa de quantidade.'
+  }
+
+  const sorted = sortQuantityRanges(ranges)
+  const seen = new Set<number>()
+
+  for (let index = 0; index < sorted.length; index += 1) {
+    const range = sorted[index]
+
+    if (!Number.isInteger(range.minQuantity) || range.minQuantity < 1) {
+      return 'Cada faixa precisa começar na unidade 1 ou mais.'
+    }
+
+    if (seen.has(range.minQuantity)) {
+      return 'Há faixas começando na mesma quantidade.'
+    }
+    seen.add(range.minQuantity)
+
+    if (
+      range.maxQuantity !== null &&
+      (!Number.isInteger(range.maxQuantity) ||
+        range.maxQuantity < range.minQuantity)
+    ) {
+      return 'A unidade final da faixa precisa ser maior ou igual à inicial.'
+    }
+
+    if (!Number.isFinite(range.unitPrice) || range.unitPrice <= 0) {
+      return 'Informe o preço por unidade de todas as faixas.'
+    }
+
+    const previous = sorted[index - 1]
+    if (
+      previous &&
+      (previous.maxQuantity === null ||
+        range.minQuantity <= previous.maxQuantity)
+    ) {
+      return 'As faixas não podem se sobrepor.'
+    }
+
+    if (
+      range.maxQuantity === null &&
+      index !== sorted.length - 1
+    ) {
+      return 'A faixa "sem limite" precisa ser a última.'
+    }
+  }
+
+  return null
 }
 
 export function priceTiersValidationError(

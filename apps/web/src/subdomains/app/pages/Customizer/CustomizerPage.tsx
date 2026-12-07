@@ -41,10 +41,18 @@ const CustomizerPage = () => {
     (p: Product) => p.id === (productId || cartItem?.productId),
   );
 
-  const kitSize =
-    product?.customizableSlots ||
-    cartItem?.customizableSlots ||
-    5;
+  // 1 foto por unidade comprada (pacote ou kit define quantas unidades há em 1 item).
+  const itemUnitsPerItem = Math.max(
+    1,
+    Number(cartItem?.pricing?.unitsPerItem) || 1,
+  );
+  const packageUnits = cartItem?.pricing?.quantityRanges?.length
+    ? itemUnitsPerItem
+    : Math.max(1, Number(cartItem?.pricing?.packageQuantity) || 1);
+  const kitSize = Math.max(
+    1,
+    (Number(cartItem?.quantity) || 1) * packageUnits,
+  );
 
   const [photos, setPhotos] = useState<string[]>(
     cartItem?.customization?.imageUrls ?? [],
@@ -56,9 +64,9 @@ const CustomizerPage = () => {
 
   useEffect(() => {
     if (cartItem?.customization?.imageUrls?.length) {
-      setPhotos(cartItem.customization.imageUrls);
+      setPhotos(cartItem.customization.imageUrls.slice(0, kitSize));
     }
-  }, [cartItemId]);
+  }, [cartItemId, kitSize]);
 
   if (!cartItemId || !cartItem) {
     return <Navigate to="/produtos" replace />;
@@ -123,7 +131,7 @@ const CustomizerPage = () => {
         uploaded.push(storageKey);
       }
       updateCustomization(cartItem.id, {
-        imageUrls: [...kept, ...uploaded],
+        imageUrls: [...kept, ...uploaded].slice(0, kitSize),
       });
       toast('Personalização salva no carrinho');
       navigate('/');
