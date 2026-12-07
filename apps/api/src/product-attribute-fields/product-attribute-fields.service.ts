@@ -54,6 +54,7 @@ export class ProductAttributeFieldsService {
       type: dto.type,
       options,
       active: dto.active ?? true,
+      highlight: dto.highlight ?? false,
       sortOrder: dto.sortOrder ?? 0,
     });
 
@@ -88,6 +89,10 @@ export class ProductAttributeFieldsService {
 
     if (dto.active !== undefined) {
       field.active = dto.active;
+    }
+
+    if (dto.highlight !== undefined) {
+      field.highlight = dto.highlight;
     }
 
     if (dto.sortOrder !== undefined) {

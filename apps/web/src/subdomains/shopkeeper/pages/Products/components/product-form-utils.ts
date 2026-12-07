@@ -1,5 +1,6 @@
-import type { Product, ProductAttribute, ProductTypeEntity } from '@/types/api'
+import type { Product, ProductAttribute, ProductPriceTier, ProductTypeEntity } from '@/types/api'
 import { kitNameFromQuantity } from '@/lib/product-utils'
+import { roundMoney, sortPriceTiers } from '@/lib/product-pricing'
 import { normalizeHex } from '@/lib/theme-color'
 
 export type ProductFormState = {
@@ -12,6 +13,7 @@ export type ProductFormState = {
   customizableSlots: number
   description: string
   attributes: ProductAttribute[]
+  priceTiers: ProductPriceTier[]
   pendingFiles: File[]
   pendingPreviews: string[]
 }
@@ -27,6 +29,13 @@ export function productToFormState(product: Product): ProductFormState {
     customizableSlots: product.customizableSlots ?? 0,
     description: product.description ?? '',
     attributes: product.attributes ?? [],
+    priceTiers: sortPriceTiers(product.priceTiers).map(
+      ({ quantity, totalPrice, label }) => ({
+        quantity,
+        totalPrice,
+        label: label ?? null,
+      }),
+    ),
     pendingFiles: [],
     pendingPreviews: [],
   }
@@ -45,6 +54,7 @@ export function emptyProductFormState(
     customizableSlots: 0,
     description: '',
     attributes: [],
+    priceTiers: [],
     pendingFiles: [],
     pendingPreviews: [],
   }
@@ -72,6 +82,7 @@ export function sanitizeAttributes(attributes: ProductAttribute[]) {
           type: 'legacy',
           label,
           value,
+          highlight: Boolean(row.highlight),
         }
       }
 
@@ -110,4 +121,36 @@ export function sanitizeAttributes(attributes: ProductAttribute[]) {
       }
     })
     .filter((row): row is ProductAttribute => row !== null)
+}
+
+export function sanitizePriceTiers(tiers: ProductPriceTier[]) {
+  return sortPriceTiers(tiers).map(({ quantity, totalPrice, label }) => ({
+    quantity: Number(quantity),
+    totalPrice: roundMoney(Number(totalPrice)),
+    label: label?.trim() || null,
+  }))
+}
+
+export function priceTiersValidationError(
+  tiers: ProductPriceTier[],
+): string | null {
+  const seen = new Set<number>()
+
+  for (const tier of tiers) {
+    if (!Number.isInteger(tier.quantity) || tier.quantity < 2) {
+      return 'Cada pacote precisa ter 2 unidades ou mais.'
+    }
+
+    if (seen.has(tier.quantity)) {
+      return 'Há pacotes com a mesma quantidade de unidades.'
+    }
+
+    seen.add(tier.quantity)
+
+    if (!Number.isFinite(tier.totalPrice) || tier.totalPrice <= 0) {
+      return 'Informe o preço total de todos os pacotes.'
+    }
+  }
+
+  return null
 }

@@ -9,6 +9,7 @@ import { useActiveProductTypes } from '@/hooks/queries'
 import type { ProductTypeEntity } from '@/types/api'
 import { ProductAttributesField } from './ProductAttributesField'
 import { ProductImagesField } from './ProductImagesField'
+import { ProductPriceTiersField } from './ProductPriceTiersField'
 import type { ProductFormState } from './product-form-utils'
 
 type ProductFormProps = {
@@ -138,7 +139,9 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <CircleDollarSign size={14} className="text-emerald-500" />
-          <Label className="text-sm text-muted-foreground">Preço</Label>
+          <Label className="text-sm text-muted-foreground">
+            Preço unitário
+          </Label>
         </div>
         <Input
           type="number"
@@ -149,6 +152,17 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
           onChange={(e) => patch({ value: parseFloat(e.target.value) || 0 })}
           className="rounded mt-2 h-12 pl-12 font-bold bg-muted/30"
           icon={<span className="text-sm font-bold text-muted-foreground">R$</span>}
+        />
+        <p className="text-xs text-muted-foreground">
+          Valor cobrado por 1 unidade. Os pacotes abaixo vendem N unidades por
+          um preço fechado.
+        </p>
+
+        <ProductPriceTiersField
+          basePrice={value.value}
+          tiers={value.priceTiers}
+          disabled={disabled}
+          onChange={(priceTiers) => patch({ priceTiers })}
         />
       </div>
 

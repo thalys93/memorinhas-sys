@@ -43,6 +43,7 @@ function attributeFromField(field: ProductAttributeField): ProductAttribute {
     type: field.type,
     label: field.name,
     value: defaultValueForField(field),
+    highlight: field.highlight ?? false,
   }
 }
 
@@ -151,6 +152,18 @@ export function ProductAttributesField({
                     {row.label}
                   </p>
                 )}
+                <label className="flex items-center gap-1.5 pt-2.5 text-xs text-muted-foreground cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(row.highlight)}
+                    disabled={disabled}
+                    onChange={(e) =>
+                      updateRow(index, { highlight: e.target.checked })
+                    }
+                    className="rounded border-input"
+                  />
+                  Destacar
+                </label>
                 <Button
                   type="button"
                   variant="ghost"

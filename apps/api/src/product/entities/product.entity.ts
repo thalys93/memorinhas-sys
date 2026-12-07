@@ -3,11 +3,13 @@ import {
   CreateDateColumn,
   Entity,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { Store } from 'src/store/entities/store.entity';
 import { ProductType } from 'src/product-types/entities/product-type.entity';
+import type { ProductPriceTier } from './product-price-tier.entity';
 
 @Entity('products')
 export class Product {
@@ -38,6 +40,9 @@ export class Product {
   @Column({ type: 'boolean', default: true })
   active: boolean;
 
+  @OneToMany('ProductPriceTier', 'product', { cascade: true })
+  priceTiers: ProductPriceTier[];
+
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
@@ -47,6 +52,7 @@ export class Product {
     type?: string;
     label: string;
     value: string | number | boolean | string[];
+    highlight?: boolean;
   }>;
 
   @ManyToOne(() => Store, (store) => store.products, {

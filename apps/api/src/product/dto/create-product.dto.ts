@@ -4,11 +4,13 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -37,6 +39,14 @@ export class ProductAttributeDto {
   @IsNotEmpty()
   label: string;
 
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Destaca esse campo na página do produto.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  highlight?: boolean;
+
   @ApiProperty({
     oneOf: [
       { type: 'string' },
@@ -50,6 +60,30 @@ export class ProductAttributeDto {
   value: ProductAttributeValue;
 }
 
+export class ProductPriceTierDto {
+  @ApiProperty({
+    example: 3,
+    description: 'Quantidade de unidades do pacote. A unidade avulsa fica em `value`.',
+  })
+  @IsInt()
+  @Min(2)
+  quantity: number;
+
+  @ApiProperty({
+    example: 29.99,
+    description: 'Preço total do pacote (não é o preço por unidade).',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  totalPrice: number;
+
+  @ApiPropertyOptional({ example: 'Pacote 3 unidades' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  label?: string | null;
+}
+
 export class CreateProductDto {
   @ApiProperty({ example: 'Kit 5 Ímãs' })
   @IsNotEmpty()
@@ -59,6 +93,17 @@ export class CreateProductDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   value: number;
+
+  @ApiPropertyOptional({
+    type: [ProductPriceTierDto],
+    description:
+      'Pacotes promocionais (N unidades por um preço fechado). Enviar a lista completa substitui os pacotes existentes.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductPriceTierDto)
+  priceTiers?: ProductPriceTierDto[];
 
   @ApiProperty({ example: 'uuid-do-tipo' })
   @IsUUID()

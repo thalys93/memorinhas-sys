@@ -9,9 +9,14 @@ import { IPaginationOptions, paginate } from 'nestjs-typeorm-paginate';
 import { In, Repository } from 'typeorm';
 import { AuthUser } from 'src/auth/interfaces/auth-user.interface';
 import { FulfillmentMode } from 'src/enums/FulfillmentMode';
+import { FreightType } from 'src/enums/FreightType';
 import { OrderStatus } from 'src/enums/OrderStatus';
 import { MailService, OrderMailPayload } from 'src/mail/mail.service';
-import { applyDiscount, roundMoney } from 'src/helpers/offer-pricing';
+import { roundMoney } from 'src/helpers/offer-pricing';
+import {
+  computePackagePricing,
+  resolveProductPackage,
+} from 'src/helpers/product-pricing';
 import { OfferService } from 'src/offer/offer.service';
 import { Product } from 'src/product/entities/product.entity';
 import { StoreService } from 'src/store/store.service';
@@ -53,7 +58,7 @@ export class OrderService {
     const productIds = dto.items.map((item) => item.productId);
     const products = await this.productRepository.find({
       where: { id: In(productIds) },
-      relations: ['store'],
+      relations: ['store', 'priceTiers'],
     });
 
     if (products.length !== new Set(productIds).size) {
@@ -81,24 +86,41 @@ export class OrderService {
 
     const orderItems = dto.items.map((item) => {
       const product = productById.get(item.productId)!;
-      const originalUnitValue = Number(product.value);
+      const resolved = resolveProductPackage(
+        product.value,
+        product.priceTiers,
+        item.priceTierId,
+      );
+
+      if (!resolved) {
+        throw new BadRequestException('api.product.price_tier.invalid');
+      }
+
       const offer = offersByProduct.get(product.id);
       const discountPercent = offer ? Number(offer.discountPercent) : null;
-      const unitValue =
-        offer !== undefined
-          ? applyDiscount(originalUnitValue, discountPercent!)
-          : originalUnitValue;
+      const pricing = computePackagePricing({
+        quantity: item.quantity,
+        baseUnitValue: product.value,
+        packageQuantity: resolved.packageQuantity,
+        packageTotalPrice: resolved.totalPrice,
+        discountPercent,
+      });
 
-      discountAmount +=
-        (originalUnitValue - unitValue) * item.quantity;
-      subtotal += unitValue * item.quantity;
+      discountAmount += pricing.rawTotal - pricing.total;
+      subtotal += pricing.total;
       if (!product.freight) allFree = false;
 
       return this.orderItemRepository.create({
         product,
         quantity: item.quantity,
-        unitValue,
-        originalUnitValue,
+        packageQuantity: resolved.packageQuantity,
+        packageCount: pricing.packageCount,
+        looseQuantity: pricing.looseQuantity,
+        packageLabel: resolved.tier?.label?.trim() || null,
+        unitValue: pricing.unitValue,
+        originalUnitValue: pricing.originalUnitValue,
+        lineTotal: pricing.total,
+        originalLineTotal: pricing.rawTotal,
         discountPercent,
         offerName: offer?.name ?? null,
         freight: product.freight,
@@ -111,6 +133,7 @@ export class OrderService {
     const shipping = store.settings?.shipping;
     const freight = computeFreight({
       allItemsFreeFreight: allFree,
+      quoteOnDemand: shipping?.quoteOnDemand,
       cep: dto.cep,
       localPrefix: shipping?.localPrefix,
       localRate: shipping?.localRate,
@@ -317,16 +340,40 @@ export class OrderService {
       customerName: order.customerName,
       orderId: order.id,
       items: (order.items ?? []).map((item) => ({
-        name: item.product?.name ?? 'Produto',
+        name: `${item.product?.name ?? 'Produto'}${this.formatPackageDetail(item)}`,
         quantity: item.quantity,
         unitValue: Number(item.unitValue),
+        lineTotal: Number(item.lineTotal),
       })),
       subtotal: Number(order.subtotal),
       freightAmount: Number(order.freightAmount),
+      freightQuote: order.freightType === FreightType.Quote,
       total: Number(order.total),
       paymentMethod: order.paymentMethod,
       cep: order.cep,
     };
+  }
+
+  private formatPackageDetail(item: OrderItem): string {
+    if (!item.packageQuantity || item.packageQuantity < 2) {
+      return '';
+    }
+
+    const parts: string[] = [];
+
+    if (item.packageCount > 0) {
+      parts.push(
+        `${item.packageCount} pacote${item.packageCount > 1 ? 's' : ''} de ${item.packageQuantity} un`,
+      );
+    }
+
+    if (item.looseQuantity > 0) {
+      parts.push(
+        `${item.looseQuantity} un avulsa${item.looseQuantity > 1 ? 's' : ''}`,
+      );
+    }
+
+    return parts.length ? ` — ${parts.join(' + ')}` : '';
   }
 
   private async safeSendMail(send: () => Promise<void>) {

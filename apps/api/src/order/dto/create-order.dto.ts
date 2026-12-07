@@ -32,6 +32,15 @@ export class CreateOrderItemDto {
   @Min(1)
   quantity: number;
 
+  @ApiPropertyOptional({
+    example: 'uuid-do-pacote',
+    description:
+      'Pacote promocional escolhido. `quantity` passa a ser a quantidade de pacotes.',
+  })
+  @IsOptional()
+  @IsUUID()
+  priceTierId?: string | null;
+
   @ApiPropertyOptional({ type: CreateOrderItemCustomizationDto })
   @IsOptional()
   @ValidateNested()

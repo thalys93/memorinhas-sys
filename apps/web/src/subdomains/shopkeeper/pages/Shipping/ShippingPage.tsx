@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { CitiesChipsInput } from '@/components/cities-chips-input'
 import { CoverageMap } from '@/components/coverage-map'
 import { useStore, useUpdateStore } from '@/hooks/queries'
@@ -26,6 +27,7 @@ export const ShippingPage = () => {
   }, [store])
 
   const freightLabel = standardFreightLabel(store?.settings?.profile?.location)
+  const quoteOnDemand = Boolean(shipping.quoteOnDemand)
 
   const handleSave = async () => {
     if (!store) return
@@ -79,55 +81,91 @@ export const ShippingPage = () => {
           </div>
           <CardTitle className="text-lg">Taxas</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground ml-1">CEP local (prefixo)</Label>
-            <Input
-              value={shipping.localPrefix ?? ''}
-              placeholder="Ex: 92"
-              onChange={(e) => setShipping({ ...shipping, localPrefix: e.target.value })}
-              className="rounded mt-2 h-12 bg-muted/30"
-              icon={<MapPin size={16} />}
-            />
-            <p className="text-xs text-muted-foreground ml-1">
-              Prefixo dos CEPs da região de entrega local.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground ml-1">Frete local (R$)</Label>
-            <Input
-              type="number"
-              step="0.01"
-              value={shipping.localRate ?? ''}
-              onChange={(e) =>
-                setShipping({ ...shipping, localRate: parseFloat(e.target.value) || 0 })
+        <CardContent className="space-y-6">
+          <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-muted/20 p-4">
+            <div className="space-y-1">
+              <Label
+                htmlFor="quote-on-demand"
+                className="text-sm font-medium text-foreground"
+              >
+                Frete a combinar
+              </Label>
+              <p className="text-xs text-muted-foreground max-w-xl">
+                Ative se você não cobra um valor fixo de frete. O valor não será
+                somado ao pedido e a entrega é combinada com o cliente pelo
+                WhatsApp (ex.: Uber, motoboy). Se preferir, também pode deixar os
+                valores de frete em branco para combinar caso a caso.
+              </p>
+            </div>
+            <Switch
+              id="quote-on-demand"
+              checked={quoteOnDemand}
+              onCheckedChange={(checked) =>
+                setShipping({ ...shipping, quoteOnDemand: checked })
               }
-              className="rounded mt-2 h-12 pl-10 bg-muted/30"
-              icon={<span className="font-bold text-muted-foreground">R$</span>}
+              className="mt-0.5 shrink-0"
             />
-            <p className="text-xs text-muted-foreground ml-1">
-              Valor cobrado para entregas na região do CEP local.
-            </p>
           </div>
-          <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground ml-1">{freightLabel} (R$)</Label>
-            <Input
-              type="number"
-              step="0.01"
-              value={shipping.standardRate ?? ''}
-              onChange={(e) =>
-                setShipping({ ...shipping, standardRate: parseFloat(e.target.value) || 0 })
-              }
-              className="rounded mt-2 h-12 pl-10 bg-muted/30"
-              icon={<span className="font-bold text-muted-foreground">R$</span>}
-            />
-            <p className="text-xs text-muted-foreground ml-1">
-              Entrega no estado da loja
-              {store.settings?.profile?.location
-                ? ` (${store.settings.profile.location})`
-                : '. Defina a localização em Loja.'}
-            </p>
-          </div>
+
+          {quoteOnDemand ? (
+            <div className="rounded-lg border border-dashed border-border p-4">
+              <p className="text-sm text-muted-foreground">
+                O frete não entra no total do pedido. Combine o valor e a forma
+                de envio diretamente com o cliente.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <Label className="text-sm text-muted-foreground ml-1">CEP local (prefixo)</Label>
+                <Input
+                  value={shipping.localPrefix ?? ''}
+                  placeholder="Ex: 92"
+                  onChange={(e) => setShipping({ ...shipping, localPrefix: e.target.value })}
+                  className="rounded mt-2 h-12 bg-muted/30"
+                  icon={<MapPin size={16} />}
+                />
+                <p className="text-xs text-muted-foreground ml-1">
+                  Prefixo dos CEPs da região de entrega local.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm text-muted-foreground ml-1">Frete local (R$)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={shipping.localRate ?? ''}
+                  onChange={(e) =>
+                    setShipping({ ...shipping, localRate: parseFloat(e.target.value) || 0 })
+                  }
+                  className="rounded mt-2 h-12 pl-10 bg-muted/30"
+                  icon={<span className="font-bold text-muted-foreground">R$</span>}
+                />
+                <p className="text-xs text-muted-foreground ml-1">
+                  Valor cobrado para entregas na região do CEP local.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm text-muted-foreground ml-1">{freightLabel} (R$)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={shipping.standardRate ?? ''}
+                  onChange={(e) =>
+                    setShipping({ ...shipping, standardRate: parseFloat(e.target.value) || 0 })
+                  }
+                  className="rounded mt-2 h-12 pl-10 bg-muted/30"
+                  icon={<span className="font-bold text-muted-foreground">R$</span>}
+                />
+                <p className="text-xs text-muted-foreground ml-1">
+                  Entrega no estado da loja
+                  {store.settings?.profile?.location
+                    ? ` (${store.settings.profile.location})`
+                    : '. Defina a localização em Loja.'}
+                </p>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

@@ -63,29 +63,36 @@ function ProductPrice({ product }: { product: Product }) {
     Boolean(product.offer) &&
     product.discountedValue !== undefined &&
     Number(product.discountedValue) < Number(product.value)
-
-  if (!hasOffer) {
-    return (
-      <span className="text-base">
-        {`R$ ${Number(product.value).toLocaleString('pt-BR', {
-          minimumFractionDigits: 2,
-        })}`}
-      </span>
-    )
-  }
+  const tierCount = product.priceTiers?.length ?? 0
 
   return (
     <div className="flex flex-col">
-      <span className="text-xs text-muted-foreground line-through">
-        {`R$ ${Number(product.value).toLocaleString('pt-BR', {
-          minimumFractionDigits: 2,
-        })}`}
-      </span>
-      <span className="text-base font-medium text-emerald-600 dark:text-emerald-400">
-        {`R$ ${Number(product.discountedValue).toLocaleString('pt-BR', {
-          minimumFractionDigits: 2,
-        })}`}
-      </span>
+      {hasOffer ? (
+        <>
+          <span className="text-xs text-muted-foreground line-through">
+            {`R$ ${Number(product.value).toLocaleString('pt-BR', {
+              minimumFractionDigits: 2,
+            })}`}
+          </span>
+          <span className="text-base font-medium text-emerald-600 dark:text-emerald-400">
+            {`R$ ${Number(product.discountedValue).toLocaleString('pt-BR', {
+              minimumFractionDigits: 2,
+            })}`}
+          </span>
+        </>
+      ) : (
+        <span className="text-base">
+          {`R$ ${Number(product.value).toLocaleString('pt-BR', {
+            minimumFractionDigits: 2,
+          })}`}
+        </span>
+      )}
+      {tierCount > 0 ? (
+        <span className="text-xs text-muted-foreground">
+          {tierCount}{' '}
+          {tierCount > 1 ? 'pacotes promocionais' : 'pacote promocional'}
+        </span>
+      ) : null}
     </div>
   )
 }

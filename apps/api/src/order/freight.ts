@@ -2,6 +2,7 @@ import { FreightType } from 'src/enums/FreightType';
 
 export type FreightInput = {
   allItemsFreeFreight: boolean;
+  quoteOnDemand?: boolean;
   cep: string;
   localPrefix?: string;
   localRate?: number;
@@ -19,19 +20,21 @@ export function computeFreight(input: FreightInput): FreightResult {
     return { amount: 0, type: FreightType.Free };
   }
 
+  if (input.quoteOnDemand) {
+    return { amount: 0, type: FreightType.Quote };
+  }
+
   const digits = input.cep.replace(/\D/g, '');
   const prefix = (input.localPrefix ?? '').replace(/\D/g, '');
   const isLocal = Boolean(prefix) && digits.startsWith(prefix);
+  const rate = isLocal ? input.localRate : input.standardRate;
 
-  if (isLocal) {
-    return {
-      amount: Number(input.localRate ?? 0),
-      type: FreightType.Local,
-    };
+  if (rate === null || rate === undefined) {
+    return { amount: 0, type: FreightType.Quote };
   }
 
   return {
-    amount: Number(input.standardRate ?? 0),
-    type: FreightType.Standard,
+    amount: Number(rate),
+    type: isLocal ? FreightType.Local : FreightType.Standard,
   };
 }

@@ -35,6 +35,14 @@ export class CreateProductAttributeFieldDto {
   @IsBoolean()
   active?: boolean;
 
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Destaca o campo para o cliente na página do produto.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  highlight?: boolean;
+
   @ApiPropertyOptional({ example: 0 })
   @IsOptional()
   @IsInt()

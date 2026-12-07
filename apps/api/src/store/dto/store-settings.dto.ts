@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsNumber,
   IsOptional,
   IsString,
@@ -50,6 +51,15 @@ export class StoreShippingSettingsDto {
   @IsOptional()
   @IsString()
   regions?: string;
+
+  @ApiPropertyOptional({
+    example: false,
+    description:
+      'Frete combinado com o cliente (sem valor fixo). Não é somado ao total do pedido.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  quoteOnDemand?: boolean;
 }
 
 export class StoreThemeSettingsDto {

@@ -17,6 +17,11 @@ import { useStoreBranding } from '@/hooks/use-store-branding'
 import { useCreateOrder } from '@/hooks/queries'
 import { whatsappUrl } from '@/lib/store-contact'
 import {
+  cartLineTotal,
+  cartPackageDescription,
+  cartRawLineTotal,
+} from '@/lib/product-pricing'
+import {
   computeFreight,
   digitsOnlyCep,
   formatCep,
@@ -70,6 +75,7 @@ export function CartSidebar() {
     const allFree = items.length > 0 && items.every((i) => i.freight)
     return computeFreight({
       allItemsFreeFreight: allFree,
+      quoteOnDemand: shipping?.quoteOnDemand,
       cep: digitsOnlyCep(cep),
       localPrefix: shipping?.localPrefix,
       localRate: shipping?.localRate,
@@ -81,10 +87,7 @@ export function CartSidebar() {
   const total = cartSubtotal + freight.amount
   const cartDiscount = items.reduce(
     (sum, item) =>
-      sum +
-      (item.originalValue
-        ? (Number(item.originalValue) - Number(item.value)) * item.quantity
-        : 0),
+      sum + Math.max(0, cartRawLineTotal(item) - cartLineTotal(item)),
     0,
   )
 
@@ -104,15 +107,24 @@ export function CartSidebar() {
               : ''
           }`
         : ''
-      return `- ${item.quantity}x ${item.name} — R$ ${formatMoney(Number(item.value) * item.quantity)}${customized}${offer}`
+      const packageInfo = cartPackageDescription(item)
+      return `- ${item.quantity}x ${item.name}${packageInfo ? ` (${packageInfo})` : ''} — R$ ${formatMoney(cartLineTotal(item))}${customized}${offer}`
     })
     const orderDiscount = Number(order.discountAmount ?? 0)
     const freightLabel =
       order.freightType === 'free'
-        ? 'Frete grátis'
+        ? 'Frete'
         : order.freightType === 'local'
           ? 'Frete local'
-          : 'Frete estadual'
+          : order.freightType === 'quote'
+            ? 'Frete'
+            : 'Frete estadual'
+    const freightValue =
+      order.freightType === 'free'
+        ? 'Grátis'
+        : order.freightType === 'quote'
+          ? 'a combinar'
+          : `R$ ${formatMoney(Number(order.freightAmount))}`
     return [
       `Olá! Gostaria de confirmar o pedido #${order.id.slice(0, 8)}.`,
       '',
@@ -121,7 +133,7 @@ export function CartSidebar() {
       ...(orderDiscount > 0
         ? [`Desconto: - R$ ${formatMoney(orderDiscount)}`]
         : []),
-      `${freightLabel}: R$ ${formatMoney(Number(order.freightAmount))}`,
+      `${freightLabel}: ${freightValue}`,
       `Total: R$ ${formatMoney(Number(order.total))}`,
       '',
       `Nome: ${order.customerName}`,
@@ -165,6 +177,7 @@ export function CartSidebar() {
         items: items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
+          priceTierId: item.priceTierId ?? null,
           customization: item.customization?.imageUrls?.length
             ? { imageUrls: item.customization.imageUrls }
             : undefined,
@@ -217,7 +230,21 @@ export function CartSidebar() {
             </p>
           ) : (
             <>
-              {items.map((item) => (
+              {items.map((item) => {
+                const lineTotal = cartLineTotal(item)
+                const rawLineTotal = cartRawLineTotal(item)
+                const showOriginal = rawLineTotal > lineTotal
+                const packageInfo = cartPackageDescription(item)
+                const unitValue = item.quantity
+                  ? lineTotal / item.quantity
+                  : 0
+                const minQuantity =
+                  item.pricing?.packageQuantity &&
+                  item.pricing.packageQuantity > 1
+                    ? item.pricing.packageQuantity
+                    : 1
+
+                return (
                 <div
                   key={item.id}
                   className="flex gap-3 border border-border rounded-lg p-3"
@@ -243,14 +270,22 @@ export function CartSidebar() {
                           </p>
                         ) : null}
                         <p className="text-sm text-primary">
-                          R$ {formatMoney(Number(item.value))}
-                          {item.originalValue &&
-                          Number(item.originalValue) > Number(item.value) ? (
+                          R$ {formatMoney(lineTotal)}
+                          {showOriginal ? (
                             <span className="ml-2 text-xs text-muted-foreground line-through">
-                              R$ {formatMoney(Number(item.originalValue))}
+                              R$ {formatMoney(rawLineTotal)}
                             </span>
                           ) : null}
                         </p>
+                        {packageInfo ? (
+                          <p className="text-xs text-muted-foreground">
+                            {packageInfo}
+                          </p>
+                        ) : item.quantity > 1 ? (
+                          <p className="text-xs text-muted-foreground">
+                            R$ {formatMoney(unitValue)}/un
+                          </p>
+                        ) : null}
                         {item.offerName ? (
                           <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                             {item.discountPercent != null
@@ -278,6 +313,7 @@ export function CartSidebar() {
                           variant="outline"
                           size="icon"
                           className="h-7 w-7"
+                          disabled={item.quantity <= minQuantity}
                           onClick={() => setQuantity(item.id, item.quantity - 1)}
                         >
                           <Minus size={12} />
@@ -312,7 +348,8 @@ export function CartSidebar() {
                     </div>
                   </div>
                 </div>
-              ))}
+                )
+              })}
 
               <div className="space-y-3 pt-2 border-t">
                 <p className="text-sm font-medium">Dados do pedido</p>
@@ -370,7 +407,7 @@ export function CartSidebar() {
             ) : null}
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">
-                {freight.type === 'free'
+                {freight.type === 'free' || freight.type === 'quote'
                   ? 'Frete'
                   : freight.type === 'local'
                     ? 'Frete local'
@@ -379,9 +416,17 @@ export function CartSidebar() {
               <span>
                 {freight.type === 'free'
                   ? 'Grátis'
-                  : `R$ ${formatMoney(freight.amount)}`}
+                  : freight.type === 'quote'
+                    ? 'A combinar'
+                    : `R$ ${formatMoney(freight.amount)}`}
               </span>
             </div>
+            {freight.type === 'quote' ? (
+              <p className="text-xs text-muted-foreground">
+                O valor do frete será combinado com a loja pelo WhatsApp (ex.:
+                Uber).
+              </p>
+            ) : null}
             <div className="flex justify-between font-semibold">
               <span>Total</span>
               <span>R$ {formatMoney(total)}</span>

@@ -15,9 +15,11 @@ import { toast } from '@/lib/toast'
 import { ProductForm } from './components/ProductForm'
 import {
   emptyProductFormState,
+  priceTiersValidationError,
   productToFormState,
   revokePreviews,
   sanitizeAttributes,
+  sanitizePriceTiers,
   type ProductFormState,
 } from './components/product-form-utils'
 
@@ -78,6 +80,12 @@ export const ProductFormPage = () => {
       return
     }
 
+    const priceTiersError = priceTiersValidationError(form.priceTiers)
+    if (priceTiersError) {
+      toast(priceTiersError)
+      return
+    }
+
     setSaving(true)
     try {
       const productFolder =
@@ -102,14 +110,15 @@ export const ProductFormPage = () => {
         active: form.active,
         description: form.description.trim() || null,
         attributes: sanitizeAttributes(form.attributes),
+        priceTiers: sanitizePriceTiers(form.priceTiers),
       }
 
       revokePreviews(form.pendingPreviews)
 
       if (isNew) {
-        const created = await createProduct.mutateAsync(payload)
+        await createProduct.mutateAsync(payload)
         toast('Produto criado')
-        navigate(`/lojista/produtos/${created.id}`, { replace: true })
+        navigate('/lojista/produtos', { replace: true })
       } else if (id) {
         const updated = await updateProduct.mutateAsync({ id, payload })
         hydratedIdRef.current = id

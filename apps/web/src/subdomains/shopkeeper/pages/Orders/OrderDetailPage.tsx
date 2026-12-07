@@ -110,7 +110,47 @@ export const OrderDetailPage = () => {
               <CardTitle className="text-lg">Itens solicitados</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {(order.items ?? []).map((item) => (
+              {(order.items ?? []).map((item) => {
+                const lineTotal = Number(
+                  item.lineTotal ?? item.unitValue * item.quantity,
+                )
+                const rawLineTotal = Number(
+                  item.originalLineTotal ?? lineTotal,
+                )
+                const showOriginal = rawLineTotal > lineTotal
+
+                const breakdownParts: string[] = []
+                if (
+                  item.packageQuantity &&
+                  item.packageQuantity > 1
+                ) {
+                  const packageCount = Number(item.packageCount ?? 0)
+                  const looseQuantity = Number(item.looseQuantity ?? 0)
+
+                  if (packageCount > 0) {
+                    breakdownParts.push(
+                      `${packageCount} ${
+                        packageCount > 1 ? 'pacotes' : 'pacote'
+                      } de ${item.packageQuantity} un`,
+                    )
+                  }
+                  if (looseQuantity > 0) {
+                    breakdownParts.push(
+                      `${looseQuantity} un ${
+                        looseQuantity > 1 ? 'avulsas' : 'avulsa'
+                      }`,
+                    )
+                  }
+                  if (breakdownParts.length === 0) {
+                    breakdownParts.push(
+                      item.packageLabel?.trim() ||
+                        `Pacote ${item.packageQuantity} un`,
+                    )
+                  }
+                }
+                const breakdown = breakdownParts.join(' + ')
+
+                return (
                 <div
                   key={item.id}
                   className="flex gap-3 border-b border-border pb-4 last:border-0 last:pb-0"
@@ -133,14 +173,14 @@ export const OrderDetailPage = () => {
                       {item.product?.name ?? 'Produto'}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      {item.quantity}× R$ {formatMoney(Number(item.unitValue))}
-                      {item.originalUnitValue &&
-                      Number(item.originalUnitValue) > Number(item.unitValue) ? (
-                        <span className="ml-2 line-through">
-                          R$ {formatMoney(Number(item.originalUnitValue))}
-                        </span>
-                      ) : null}
+                      {item.quantity} un · R${' '}
+                      {formatMoney(Number(item.unitValue))}/un
                     </p>
+                    {breakdown ? (
+                      <p className="text-xs text-muted-foreground">
+                        {breakdown}
+                      </p>
+                    ) : null}
                     {item.offerName ? (
                       <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                         {item.discountPercent != null
@@ -153,12 +193,17 @@ export const OrderDetailPage = () => {
                       </p>
                     ) : null}
                   </div>
-                  <p className="font-medium shrink-0">
-                    R${' '}
-                    {formatMoney(Number(item.unitValue) * item.quantity)}
-                  </p>
+                  <div className="shrink-0 text-right">
+                    <p className="font-medium">R$ {formatMoney(lineTotal)}</p>
+                    {showOriginal ? (
+                      <p className="text-xs text-muted-foreground line-through">
+                        R$ {formatMoney(rawLineTotal)}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
-              ))}
+                )
+              })}
 
               <div className="space-y-1 pt-2 border-t text-sm">
                 <div className="flex justify-between">
@@ -175,9 +220,15 @@ export const OrderDetailPage = () => {
                 ) : null}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    Frete ({FREIGHT_TYPE_LABEL[order.freightType]})
+                    {order.freightType === 'quote'
+                      ? 'Frete'
+                      : `Frete (${FREIGHT_TYPE_LABEL[order.freightType]})`}
                   </span>
-                  <span>R$ {formatMoney(Number(order.freightAmount))}</span>
+                  <span>
+                    {order.freightType === 'quote'
+                      ? 'A combinar'
+                      : `R$ ${formatMoney(Number(order.freightAmount))}`}
+                  </span>
                 </div>
                 <div className="flex justify-between font-semibold text-base pt-1">
                   <span>Total</span>

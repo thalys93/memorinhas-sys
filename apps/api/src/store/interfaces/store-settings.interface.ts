@@ -12,6 +12,7 @@ export interface StoreShippingSettings {
   localRate?: number;
   standardRate?: number;
   regions?: string;
+  quoteOnDemand?: boolean;
 }
 
 export interface StoreThemeSettings {

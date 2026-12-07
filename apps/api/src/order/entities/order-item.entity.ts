@@ -26,6 +26,41 @@ export class OrderItem {
   @Column({ type: 'int', default: 1 })
   quantity: number;
 
+  @Column({ name: 'package_quantity', type: 'int', default: 1 })
+  packageQuantity: number;
+
+  @Column({ name: 'package_count', type: 'int', default: 0 })
+  packageCount: number;
+
+  @Column({ name: 'loose_quantity', type: 'int', default: 0 })
+  looseQuantity: number;
+
+  @Column({
+    name: 'package_label',
+    type: 'varchar',
+    length: 60,
+    nullable: true,
+  })
+  packageLabel: string | null;
+
+  @Column({
+    name: 'line_total',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    default: 0,
+  })
+  lineTotal: number;
+
+  @Column({
+    name: 'original_line_total',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    default: 0,
+  })
+  originalLineTotal: number;
+
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   unitValue: number;
 

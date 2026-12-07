@@ -11,6 +11,7 @@ export type OrderMailItem = {
   name: string;
   quantity: number;
   unitValue: number;
+  lineTotal?: number;
 };
 
 export type OrderMailPayload = {
@@ -21,6 +22,7 @@ export type OrderMailPayload = {
   items: OrderMailItem[];
   subtotal: number;
   freightAmount: number;
+  freightQuote?: boolean;
   total: number;
   paymentMethod: string;
   cep: string;
@@ -142,7 +144,9 @@ export class MailService {
   private buildItemsHtml(items: OrderMailItem[]): string {
     const rows = items
       .map((item) => {
-        const lineTotal = this.formatMoney(item.unitValue * item.quantity);
+        const lineTotal = this.formatMoney(
+          item.lineTotal ?? item.unitValue * item.quantity,
+        );
         return `<tr>
             <td style="padding:10px 0;font-size:15px;color:#1d1d1f;border-bottom:1px solid #d2d2d7;">${item.quantity}× ${item.name}</td>
             <td style="padding:10px 0;font-size:15px;color:#1d1d1f;text-align:right;border-bottom:1px solid #d2d2d7;">${lineTotal}</td>
@@ -160,7 +164,9 @@ export class MailService {
       orderId: payload.orderId.slice(0, 8),
       itemsHtml: this.buildItemsHtml(payload.items),
       subtotal: this.formatMoney(payload.subtotal),
-      freight: this.formatMoney(payload.freightAmount),
+      freight: payload.freightQuote
+        ? 'A combinar'
+        : this.formatMoney(payload.freightAmount),
       total: this.formatMoney(payload.total),
       paymentMethod: payload.paymentMethod,
       cep: payload.cep,

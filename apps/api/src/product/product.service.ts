@@ -12,12 +12,15 @@ import { OfferService } from 'src/offer/offer.service';
 import { ProductType } from 'src/product-types/entities/product-type.entity';
 import { ProductAttributeField } from 'src/product-attribute-fields/entities/product-attribute-field.entity';
 import { ProductAttributeFieldType } from 'src/enums/ProductAttributeFieldType';
+import { roundMoney } from 'src/helpers/offer-pricing';
 import { Product } from './entities/product.entity';
+import { ProductPriceTier } from './entities/product-price-tier.entity';
 import {
   CreateProductDto,
   ProductAttributeDto,
   ProductAttributeType,
   ProductAttributeValue,
+  ProductPriceTierDto,
 } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 
@@ -34,6 +37,7 @@ type NormalizedAttribute = {
   type: ProductAttributeType;
   label: string;
   value: ProductAttributeValue;
+  highlight: boolean;
 };
 
 const HEX_COLOR_RE = /^#([0-9a-fA-F]{6})$/;
@@ -49,6 +53,8 @@ export class ProductService {
     private readonly productTypeRepository: Repository<ProductType>,
     @InjectRepository(ProductAttributeField)
     private readonly attributeFieldRepository: Repository<ProductAttributeField>,
+    @InjectRepository(ProductPriceTier)
+    private readonly priceTierRepository: Repository<ProductPriceTier>,
     private readonly storeService: StoreService,
     private readonly offerService: OfferService,
   ) {}
@@ -64,6 +70,7 @@ export class ProductService {
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.store', 'store')
       .leftJoinAndSelect('product.productType', 'productType')
+      .leftJoinAndSelect('product.priceTiers', 'priceTier')
       .andWhere('store.id = :storeId', { storeId: store.id });
 
     this.applyFilters(queryBuilder, filters);
@@ -82,6 +89,7 @@ export class ProductService {
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.store', 'store')
       .leftJoinAndSelect('product.productType', 'productType')
+      .leftJoinAndSelect('product.priceTiers', 'priceTier')
       .andWhere('store.brand_url = :brandUrl', { brandUrl })
       .andWhere('product.active = :active', { active: true });
 
@@ -95,7 +103,7 @@ export class ProductService {
   async findOne(id: string, authUser: AuthUser) {
     const product = await this.productRepository.findOne({
       where: { id },
-      relations: ['store', 'productType'],
+      relations: ['store', 'productType', 'priceTiers'],
     });
 
     if (!product) {
@@ -117,6 +125,7 @@ export class ProductService {
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.store', 'store')
       .leftJoinAndSelect('product.productType', 'productType')
+      .leftJoinAndSelect('product.priceTiers', 'priceTier')
       .where('product.id = :id', { id })
       .andWhere('store.brand_url = :brandUrl', { brandUrl })
       .andWhere('product.active = :active', { active: true })
@@ -142,12 +151,16 @@ export class ProductService {
     const {
       productTypeId: _productTypeId,
       attributes,
+      priceTiers,
       ...productData
     } = createProductDto;
 
     const product = this.productRepository.create({
       ...productData,
       attributes: await this.normalizeAttributes(attributes),
+      priceTiers: this.normalizePriceTiers(priceTiers).map((tier) =>
+        this.priceTierRepository.create(tier),
+      ),
       customizableSlots: productType.isCustomizable
         ? createProductDto.customizableSlots!
         : null,
@@ -166,7 +179,7 @@ export class ProductService {
   ) {
     const product = await this.productRepository.findOne({
       where: { id },
-      relations: ['store', 'productType'],
+      relations: ['store', 'productType', 'priceTiers'],
     });
 
     if (!product) {
@@ -178,7 +191,7 @@ export class ProductService {
       throw new NotFoundException('api.product.not.found');
     }
 
-    const { productTypeId, customizableSlots, attributes, ...rest } =
+    const { productTypeId, customizableSlots, attributes, priceTiers, ...rest } =
       updateProductDto;
 
     Object.assign(product, rest);
@@ -208,6 +221,10 @@ export class ProductService {
       } else {
         product.customizableSlots = null;
       }
+    }
+
+    if (priceTiers !== undefined) {
+      await this.replacePriceTiers(product, priceTiers);
     }
 
     await this.productRepository.save(product);
@@ -290,6 +307,67 @@ export class ProductService {
     return productType;
   }
 
+  private async replacePriceTiers(
+    product: Product,
+    tiers: ProductPriceTierDto[],
+  ) {
+    const normalized = this.normalizePriceTiers(tiers);
+
+    // Semântica de substituição: o painel envia sempre a lista completa.
+    await this.priceTierRepository.delete({ product: { id: product.id } });
+
+    product.priceTiers = normalized.map((tier) =>
+      this.priceTierRepository.create({ ...tier, product }),
+    );
+  }
+
+  private normalizePriceTiers(tiers?: ProductPriceTierDto[]): Array<{
+    quantity: number;
+    totalPrice: number;
+    label: string | null;
+    sortOrder: number;
+  }> {
+    if (!tiers?.length) {
+      return [];
+    }
+
+    const seen = new Set<number>();
+
+    return [...tiers]
+      .map((tier) => {
+        const quantity = Number(tier.quantity);
+        const totalPrice = Number(tier.totalPrice);
+
+        if (!Number.isInteger(quantity) || quantity < 2) {
+          throw new BadRequestException(
+            'api.product.price_tier.quantity.invalid',
+          );
+        }
+
+        if (!Number.isFinite(totalPrice) || totalPrice <= 0) {
+          throw new BadRequestException(
+            'api.product.price_tier.total_price.invalid',
+          );
+        }
+
+        if (seen.has(quantity)) {
+          throw new BadRequestException(
+            'api.product.price_tier.quantity.duplicate',
+          );
+        }
+
+        seen.add(quantity);
+
+        return {
+          quantity,
+          totalPrice: roundMoney(totalPrice),
+          label: tier.label?.trim() || null,
+        };
+      })
+      .sort((a, b) => a.quantity - b.quantity)
+      .map((tier, index) => ({ ...tier, sortOrder: index }));
+  }
+
   private async normalizeAttributes(
     attributes?: ProductAttributeDto[],
   ): Promise<NormalizedAttribute[]> {
@@ -322,7 +400,7 @@ export class ProductService {
       }
 
       if (!row.fieldId || row.type === 'legacy') {
-        normalized.push(this.toLegacyAttribute(label, row.value));
+        normalized.push(this.toLegacyAttribute(label, row.value, row.highlight));
         continue;
       }
 
@@ -332,7 +410,9 @@ export class ProductService {
 
       const field = fieldsById.get(row.fieldId);
       if (!field) {
-        normalized.push(this.toLegacyAttribute(label, row.value));
+        normalized.push(
+          this.toLegacyAttribute(label, row.value, row.highlight),
+        );
         continue;
       }
 
@@ -342,6 +422,7 @@ export class ProductService {
         type: field.type,
         label: field.name,
         value: this.validateAttributeValue(field, row.value),
+        highlight: row.highlight ?? field.highlight,
       });
     }
 
@@ -351,6 +432,7 @@ export class ProductService {
   private toLegacyAttribute(
     label: string,
     value: ProductAttributeValue,
+    highlight?: boolean,
   ): NormalizedAttribute {
     const text =
       typeof value === 'string'
@@ -368,6 +450,7 @@ export class ProductService {
       type: 'legacy',
       label,
       value: text,
+      highlight: highlight ?? false,
     };
   }
 

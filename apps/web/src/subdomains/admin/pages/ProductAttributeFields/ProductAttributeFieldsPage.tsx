@@ -35,6 +35,7 @@ function emptyCreateState() {
     name: '',
     type: 'text' as ProductAttributeFieldType,
     optionsText: '',
+    highlight: false,
     sortOrder: 0,
   };
 }
@@ -70,6 +71,7 @@ export function ProductAttributeFieldsPage() {
       name: createForm.name.trim(),
       type: createForm.type,
       options,
+      highlight: createForm.highlight,
       sortOrder: createForm.sortOrder,
     });
     toast(`Campo "${createForm.name.trim()}" criado`);
@@ -95,6 +97,7 @@ export function ProductAttributeFieldsPage() {
         name: editing.name,
         type: editing.type,
         options,
+        highlight: editing.highlight,
         sortOrder: editing.sortOrder,
       },
     });
@@ -129,6 +132,31 @@ export function ProductAttributeFieldsPage() {
     }
   };
 
+  const handleToggleHighlight = async (field: ProductAttributeField) => {
+    const newHighlight = !field.highlight;
+
+    queryClient.setQueryData(['product-attribute-fields', 1], (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        items: old.items.map((item: ProductAttributeField) =>
+          item.id === field.id ? { ...item, highlight: newHighlight } : item
+        ),
+      };
+    });
+
+    try {
+      await updateField.mutateAsync({
+        id: field.id,
+        payload: { highlight: newHighlight },
+      });
+      toast(newHighlight ? 'Campo destacado' : 'Destaque removido');
+    } catch {
+      queryClient.invalidateQueries({ queryKey: ['product-attribute-fields'] });
+      toast('Erro ao atualizar destaque');
+    }
+  };
+
   const handleDelete = async (field: ProductAttributeField) => {
     const confirmed = window.confirm(
       `Excluir o campo "${field.name}"? Produtos que já usam esse campo mantêm o valor como legado.`,
@@ -150,7 +178,7 @@ export function ProductAttributeFieldsPage() {
 
       <Card className="p-6 rounded-2xl space-y-4">
         <h2 className="font-medium text-sm text-muted-foreground">Novo campo</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-2">
             <Label>Nome</Label>
             <Input
@@ -197,6 +225,20 @@ export function ProductAttributeFieldsPage() {
               className="rounded mt-2"
             />
           </div>
+          <div className="space-y-2">
+            <Label>Destaque</Label>
+            <label className="flex h-10 items-center gap-2 cursor-pointer mt-2">
+              <Switch
+                checked={createForm.highlight}
+                onCheckedChange={(checked) =>
+                  setCreateForm((prev) => ({ ...prev, highlight: checked }))
+                }
+              />
+              <span className="text-sm text-muted-foreground">
+                {createForm.highlight ? 'Destacado' : 'Normal'}
+              </span>
+            </label>
+          </div>
           <div className="flex items-end">
             <Button onClick={handleCreate} className="rounded-xl w-full sm:w-auto" isLoading={createField.isPending}>
               {createField.isPending ? "Criando..." : <><Plus size={16} className="mr-2" /> Criar</>}
@@ -236,6 +278,9 @@ export function ProductAttributeFieldsPage() {
                 Ordem
               </th>
               <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">
+                Destaque
+              </th>
+              <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">
                 Status
               </th>
               <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground text-right">
@@ -251,6 +296,13 @@ export function ProductAttributeFieldsPage() {
                   {FIELD_TYPE_LABELS[field.type]}
                 </td>
                 <td className="px-6 py-4">{field.sortOrder}</td>
+                <td className="px-6 py-4">
+                  <Switch
+                    checked={field.highlight}
+                    onCheckedChange={() => handleToggleHighlight(field)}
+                    disabled={updateField.isPending}
+                  />
+                </td>
                 <td className="px-6 py-4">
                   <Switch
                     checked={field.active}
@@ -347,6 +399,20 @@ export function ProductAttributeFieldsPage() {
                 />
               </div>
             ) : null}
+            <div className="flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <Label>Destacar campo</Label>
+                <p className="text-xs text-muted-foreground">
+                  Aparece em destaque na página do produto.
+                </p>
+              </div>
+              <Switch
+                checked={editing.highlight}
+                onCheckedChange={(checked) =>
+                  setEditing({ ...editing, highlight: checked })
+                }
+              />
+            </div>
             <div className="flex gap-2 justify-end">
               <Button
                 variant="outline"

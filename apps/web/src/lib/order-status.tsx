@@ -59,6 +59,7 @@ export const FREIGHT_TYPE_LABEL = {
   free: 'Grátis',
   local: 'Local',
   standard: 'Estadual',
+  quote: 'A combinar',
 } as const
 
 export const FULFILLMENT_MODE_LABEL: Record<FulfillmentMode, string> = {

@@ -19,6 +19,7 @@ export interface StoreShippingSettings {
   localRate?: number;
   standardRate?: number;
   regions?: string;
+  quoteOnDemand?: boolean;
 }
 
 export interface StoreThemeSettings {
@@ -50,6 +51,14 @@ export interface ProductAttribute {
   type?: ProductAttributeFieldType | 'legacy';
   label: string;
   value: string | number | boolean | string[];
+  highlight?: boolean;
+}
+
+export interface ProductPriceTier {
+  id?: string;
+  quantity: number;
+  totalPrice: number;
+  label?: string | null;
 }
 
 export interface ProductAttributeField {
@@ -58,6 +67,7 @@ export interface ProductAttributeField {
   type: ProductAttributeFieldType;
   options: string[];
   active: boolean;
+  highlight: boolean;
   sortOrder: number;
   createdAt?: string;
   updatedAt?: string;
@@ -82,6 +92,7 @@ export interface Product {
   active: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
+  priceTiers?: ProductPriceTier[];
   offer?: ProductOffer;
   discountedValue?: number;
   createdAt?: string;
@@ -195,6 +206,7 @@ export interface CreateProductPayload {
   active?: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
+  priceTiers?: ProductPriceTier[];
 }
 
 export interface UpdateProductPayload {
@@ -207,6 +219,7 @@ export interface UpdateProductPayload {
   active?: boolean;
   description?: string | null;
   attributes?: ProductAttribute[];
+  priceTiers?: ProductPriceTier[];
 }
 
 export interface CreateProductTypePayload {
@@ -226,6 +239,7 @@ export interface CreateProductAttributeFieldPayload {
   type: ProductAttributeFieldType;
   options?: string[];
   active?: boolean;
+  highlight?: boolean;
   sortOrder?: number;
 }
 
@@ -234,6 +248,7 @@ export interface UpdateProductAttributeFieldPayload {
   type?: ProductAttributeFieldType;
   options?: string[];
   active?: boolean;
+  highlight?: boolean;
   sortOrder?: number;
 }
 
@@ -275,14 +290,20 @@ export interface PublicProductFilters {
 }
 
 export type OrderStatus = 'pending' | 'shipped' | 'completed' | 'cancelled';
-export type FreightType = 'local' | 'standard' | 'free';
+export type FreightType = 'local' | 'standard' | 'free' | 'quote';
 export type FulfillmentMode = 'delivery' | 'pickup';
 
 export interface OrderItem {
   id: string;
   quantity: number;
+  packageQuantity?: number;
+  packageCount?: number;
+  looseQuantity?: number;
+  packageLabel?: string | null;
   unitValue: number;
   originalUnitValue?: number;
+  lineTotal?: number;
+  originalLineTotal?: number;
   discountPercent?: number | null;
   offerName?: string | null;
   freight: boolean;
@@ -326,6 +347,7 @@ export interface CreateOrderPayload {
   items: {
     productId: string;
     quantity: number;
+    priceTierId?: string | null;
     customization?: { imageUrls: string[] };
   }[];
 }

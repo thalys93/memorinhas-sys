@@ -1,34 +1,55 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import DOMPurify from 'dompurify'
-import { ArrowLeft, Camera, Truck } from 'lucide-react'
+import { ArrowLeft, Camera, Minus, Plus, Star, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StoreNotConfigured } from '@/components/store-not-configured'
 import { useStoreBranding } from '@/hooks/use-store-branding'
 import { usePublicProduct } from '@/hooks/queries'
+import { formatMoney } from '@/lib/freight'
 import { productTypeLabel } from '@/lib/product-utils'
+import {
+  applyDiscountPercent,
+  computePackagePricing,
+  packageLabel,
+  sortPriceTiers,
+  type CartPricing,
+} from '@/lib/product-pricing'
 import { resolveStorageUrl } from '@/lib/storage-upload'
 import { useCartStore } from '@/store/use-cart-store'
 import { colorLabelFromHex } from '@/components/color-picker'
 import { cn } from '@/lib/utils'
-import type { Product, ProductAttribute } from '@/types/api'
+import type { Product, ProductAttribute, ProductPriceTier } from '@/types/api'
 
-function priceWithOffer(product: Product) {
-  if (product.discountedValue !== undefined && product.offer) {
-    return Number(product.discountedValue)
+function buildCartItemPayload(
+  product: Product,
+  tier: ProductPriceTier | null,
+  quantity: number,
+) {
+  const baseUnitPrice = Number(product.value)
+  const discountPercent = product.offer
+    ? Number(product.offer.discountPercent)
+    : null
+  const pricing: CartPricing = {
+    baseUnitPrice,
+    packageQuantity: tier ? Number(tier.quantity) : null,
+    packageTotalPrice: tier ? Number(tier.totalPrice) : null,
+    discountPercent,
   }
-  return Number(product.value)
-}
+  const computed = computePackagePricing({ ...pricing, quantity })
 
-function buildCartItemPayload(product: Product) {
-  const hasOffer = Boolean(product.offer)
   return {
     productId: product.id,
     name: product.name,
-    value: priceWithOffer(product),
-    originalValue: hasOffer ? Number(product.value) : undefined,
+    value: computed.total,
+    originalValue: computed.rawTotal,
     offerName: product.offer?.name ?? null,
-    discountPercent: product.offer?.discountPercent ?? null,
+    discountPercent,
+    quantity,
+    priceTierId: tier?.id ?? null,
+    packageQuantity: tier ? Number(tier.quantity) : 1,
+    packageLabel: tier ? packageLabel(tier) : null,
+    pricing,
     freight: product.freight,
     isCustomizable: Boolean(product.productType?.isCustomizable),
     customizableSlots: product.customizableSlots,
@@ -90,10 +111,14 @@ export function ProductDetailPage() {
   const setStoreId = useCartStore((s) => s.setStoreId)
   const [activeImage, setActiveImage] = useState(0)
   const [imageBroken, setImageBroken] = useState(false)
+  const [quantity, setQuantity] = useState(1)
+  const [selectedTierId, setSelectedTierId] = useState<string | null>(null)
 
   useEffect(() => {
     setActiveImage(0)
     setImageBroken(false)
+    setQuantity(1)
+    setSelectedTierId(null)
   }, [id])
 
   if (storeLoading) {
@@ -159,21 +184,75 @@ export function ProductDetailPage() {
     ? DOMPurify.sanitize(product.description)
     : ''
   const isCustomizable = Boolean(product.productType?.isCustomizable)
-  const hasOffer =
-    Boolean(product.offer) &&
-    product.discountedValue !== undefined &&
-    Number(product.discountedValue) < Number(product.value)
-  const finalValue = priceWithOffer(product)
-  const priceLabel = `R$ ${finalValue.toFixed(2).replace('.', ',')}`
+  const tiers = sortPriceTiers(product.priceTiers)
+  const hasTiers = tiers.length > 0
+  const baseValue = Number(product.value)
+  const discountPercent = product.offer
+    ? Number(product.offer.discountPercent)
+    : null
+  const selectedTier = selectedTierId
+    ? (tiers.find((tier) => tier.id === selectedTierId) ?? null)
+    : null
+  const packageQuantity = selectedTier ? Number(selectedTier.quantity) : 1
+  const pricingInput = {
+    baseUnitPrice: baseValue,
+    packageQuantity: selectedTier ? packageQuantity : null,
+    packageTotalPrice: selectedTier ? Number(selectedTier.totalPrice) : null,
+    discountPercent,
+  }
+  const purchaseQuantity = isCustomizable
+    ? selectedTier
+      ? packageQuantity
+      : 1
+    : quantity
+  const computed = computePackagePricing({
+    ...pricingInput,
+    quantity: purchaseQuantity,
+  })
+  const totalPrice = computed.total
+  const rawTotal = computed.rawTotal
+  const hasOffer = totalPrice < rawTotal
+  const minQuantity = selectedTier ? packageQuantity : 1
+  const unitPriceLabel = purchaseQuantity
+    ? totalPrice / purchaseQuantity
+    : 0
+
+  const breakdownParts: string[] = []
+  if (selectedTier) {
+    if (computed.packageCount > 0) {
+      breakdownParts.push(
+        `${computed.packageCount} ${
+          computed.packageCount > 1 ? 'pacotes' : 'pacote'
+        } de ${packageQuantity} un`,
+      )
+    }
+    if (computed.looseQuantity > 0) {
+      breakdownParts.push(
+        `${computed.looseQuantity} un ${
+          computed.looseQuantity > 1 ? 'avulsas' : 'avulsa'
+        }`,
+      )
+    }
+  }
+  const breakdown = breakdownParts.join(' + ')
+
+  const selectTier = (tier: ProductPriceTier | null) => {
+    setSelectedTierId(tier?.id ?? null)
+    // A quantidade acompanha o pacote: 1 un → 1, pacote de 14 → 14.
+    // O cliente só aumenta depois, se quiser.
+    setQuantity(tier ? Number(tier.quantity) : 1)
+  }
 
   const handleAdd = () => {
     setStoreId(store.id)
-    addItem(buildCartItemPayload(product))
+    addItem(buildCartItemPayload(product, selectedTier, purchaseQuantity))
   }
 
   const handleCustomize = () => {
     setStoreId(store.id)
-    const cartItemId = addItem(buildCartItemPayload(product))
+    const cartItemId = addItem(
+      buildCartItemPayload(product, selectedTier, purchaseQuantity),
+    )
     navigate(`/customizar?cartItemId=${cartItemId}&productId=${product.id}`)
   }
 
@@ -266,12 +345,23 @@ export function ProductDetailPage() {
                     {attributes.map((row, index) => (
                       <div
                         key={`${row.fieldId ?? row.label}-${index}`}
-                        className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-8 py-3"
+                        className={cn(
+                          'flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-8 py-3',
+                          row.highlight &&
+                            'my-1 rounded-lg border border-primary/30 bg-primary/5 px-3',
+                        )}
                       >
-                        <dt className="sm:w-40 shrink-0 text-sm font-medium text-foreground">
-                          {row.label}
+                        <dt className={cn("sm:w-40 shrink-0 text-sm font-medium text-foreground", row.highlight && "text-lg")}>
+                          {row.label}                          
                         </dt>
-                        <dd className="text-sm text-muted-foreground">
+                        <dd
+                          className={cn(
+                            'text-sm',
+                            row.highlight
+                              ? 'font-medium text-lg text-primary'
+                              : 'text-muted-foreground',
+                          )}
+                        >
                           <ProductAttributeValueDisplay attribute={row} />
                         </dd>
                       </div>
@@ -280,7 +370,7 @@ export function ProductDetailPage() {
                 </section>
               ) : null}
 
-              <div className="rounded-lg bg-muted/70 px-4 py-3 space-y-1">
+              <div className="rounded-lg bg-muted/70 px-4 py-3 space-y-2">
                 {hasOffer ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
@@ -291,17 +381,121 @@ export function ProductDetailPage() {
                       % OFF
                     </span>
                     <span className="text-sm text-muted-foreground line-through">
-                      R$ {Number(product.value).toFixed(2).replace('.', ',')}
+                      R$ {formatMoney(rawTotal)}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {product.offer?.name}
                     </span>
                   </div>
                 ) : null}
-                <p className="text-2xl md:text-3xl font-semibold text-primary tracking-tight">
-                  {priceLabel}
-                </p>
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <p className="text-2xl md:text-3xl font-semibold text-primary tracking-tight">
+                    R$ {formatMoney(totalPrice)}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedTier
+                      ? breakdown
+                        ? `${breakdown} · `
+                        : ''
+                      : purchaseQuantity > 1
+                        ? `${purchaseQuantity} un · `
+                        : ''}
+                    R$ {formatMoney(unitPriceLabel)}/un
+                  </p>
+                </div>
               </div>
+
+              {hasTiers ? (
+                <section className="space-y-2">
+                  <h2 className="text-card-title text-foreground">
+                    Pacotes promocionais
+                  </h2>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => selectTier(null)}
+                      className={cn(
+                        'rounded-lg border p-3 text-left transition-colors',
+                        selectedTierId === null
+                          ? 'border-primary bg-primary/5'
+                          : 'border-border/60 bg-card hover:border-primary/40',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium">Unidade</span>
+                        <span className="text-sm font-semibold text-primary">
+                          R${' '}
+                          {formatMoney(
+                            applyDiscountPercent(baseValue, discountPercent),
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        1 un · R${' '}
+                        {formatMoney(
+                          applyDiscountPercent(baseValue, discountPercent),
+                        )}
+                        /un
+                      </p>
+                    </button>
+
+                    {tiers.map((tier) => {
+                      const tierPrice = applyDiscountPercent(
+                        tier.totalPrice,
+                        discountPercent,
+                      )
+                      const tierQuantity = Number(tier.quantity)
+                      const fullPrice = baseValue * tierQuantity
+                      const saving = fullPrice
+                        ? Math.max(
+                            0,
+                            Math.round(
+                              (1 - Number(tier.totalPrice) / fullPrice) * 100,
+                            ),
+                          )
+                        : 0
+                      const active = selectedTierId === tier.id
+
+                      return (
+                        <button
+                          key={tier.id ?? tierQuantity}
+                          type="button"
+                          onClick={() => selectTier(tier)}
+                          className={cn(
+                            'rounded-lg border p-3 text-left transition-colors',
+                            active
+                              ? 'border-primary bg-primary/5'
+                              : 'border-border/60 bg-card hover:border-primary/40',
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">
+                              {packageLabel(tier)}
+                            </span>
+                            <span className="text-sm font-semibold text-primary">
+                              R$ {formatMoney(tierPrice)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {tierQuantity} un · R${' '}
+                            {formatMoney(tierPrice / tierQuantity)}/un
+                          </p>
+                          {saving > 0 ? (
+                            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                              {saving}% de economia
+                            </span>
+                          ) : null}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    O preço do pacote é fechado. Se a quantidade não fechar um
+                    pacote, as unidades restantes são cobradas pelo preço
+                    avulso.
+                  </p>
+                </section>
+              ) : null}
 
               <div className="flex gap-3 items-start">
                 <Truck
@@ -320,9 +514,49 @@ export function ProductDetailPage() {
                     <p className="text-sm font-medium text-green-600 dark:text-green-400">
                       Frete grátis
                     </p>
+                  ) : store.settings?.shipping?.quoteOnDemand ? (
+                    <p className="text-sm text-muted-foreground">
+                      Frete a combinar com a loja
+                    </p>
                   ) : null}
                 </div>
               </div>
+
+              {!isCustomizable ? (
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium">Unidades</p>
+                    <p className="text-xs text-muted-foreground">
+                      Total: R$ {formatMoney(totalPrice)} · {purchaseQuantity}{' '}
+                      un
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 rounded-full"
+                      disabled={quantity <= minQuantity}
+                      onClick={() =>
+                        setQuantity((q) => Math.max(minQuantity, q - 1))
+                      }
+                    >
+                      <Minus size={14} />
+                    </Button>
+                    <span className="w-10 text-center text-sm font-semibold">
+                      {quantity}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 rounded-full"
+                      onClick={() => setQuantity((q) => q + 1)}
+                    >
+                      <Plus size={14} />
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="flex flex-col sm:flex-row gap-3 pt-1">
                 {isCustomizable ? (

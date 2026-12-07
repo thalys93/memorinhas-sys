@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { cartLineTotal, type CartPricing } from '@/lib/product-pricing';
 
 export type CartCustomization = {
   imageUrls: string[];
@@ -17,6 +18,10 @@ export type CartItem = {
   freight: boolean;
   isCustomizable: boolean;
   customizableSlots?: number | null;
+  priceTierId?: string | null;
+  packageQuantity?: number;
+  packageLabel?: string | null;
+  pricing?: CartPricing | null;
   imageUrl?: string;
   customization?: CartCustomization;
 };
@@ -79,9 +84,17 @@ export const useCartStore = create<CartState>()(
           return;
         }
         set((s) => ({
-          items: s.items.map((i) =>
-            i.id === id ? { ...i, quantity } : i,
-          ),
+          items: s.items.map((i) => {
+            if (i.id !== id) return i;
+
+            const packageMin =
+              i.pricing?.packageQuantity &&
+              i.pricing.packageQuantity > 1
+                ? i.pricing.packageQuantity
+                : 1;
+
+            return { ...i, quantity: Math.max(packageMin, quantity) };
+          }),
         }));
       },
       updateCustomization: (id, customization) =>
@@ -93,7 +106,7 @@ export const useCartStore = create<CartState>()(
       clear: () => set({ items: [] }),
       itemCount: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
       subtotal: () =>
-        get().items.reduce((sum, i) => sum + Number(i.value) * i.quantity, 0),
+        get().items.reduce((sum, i) => sum + cartLineTotal(i), 0),
     }),
     {
       name: 'cart-storage',
