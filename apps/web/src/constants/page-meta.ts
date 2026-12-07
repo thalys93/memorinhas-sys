@@ -8,7 +8,7 @@ export type PageMeta = {
 };
 
 export const DEFAULT_DESCRIPTION =
-  'Transforme suas fotos em ímãs artesanais com acabamento premium. Produzidos em Canoas/RS, com entrega na região. Peça pelo WhatsApp.';
+  'Transforme suas fotos em ímãs artesanais com acabamento premium. Produzidos em Canoas/RS com entrega na região.';
 
 const PRIVATE_ROBOTS = 'noindex, nofollow';
 
@@ -16,7 +16,7 @@ const PAGE_META: { match: string | RegExp; meta: PageMeta }[] = [
   {
     match: /^\/$/,
     meta: {
-      title: 'Ímãs de Fotos Artesanais em Canoas | Memorinhas',
+      title: 'Memorinhas — Ímãs de Fotos Artesanais em Canoas',
       description: DEFAULT_DESCRIPTION,
     },
   },

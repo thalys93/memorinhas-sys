@@ -40,6 +40,8 @@ export function usePageMetaOverride(meta: PageMeta | null) {
 
 const OG_IMAGE =
   'https://res.cloudinary.com/dh39ahmpj/image/upload/v1784652296/projects-images/ChatGPT_Image_21_de_jul._de_2026_13_44_42_c4x6ml.png';
+const OG_IMAGE_WIDTH = 1024;
+const OG_IMAGE_HEIGHT = 537;
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -135,10 +137,12 @@ export function usePageMeta() {
     upsertMeta('property', 'og:url', canonicalUrl);
     upsertMeta('property', 'og:site_name', env.appName);
     upsertMeta('property', 'og:image', ogImage);
+    upsertMeta('property', 'og:image:width', String(OG_IMAGE_WIDTH));
+    upsertMeta('property', 'og:image:height', String(OG_IMAGE_HEIGHT));
     upsertMeta(
       'property',
       'og:image:alt',
-      'Memorinhas — ímãs artesanais das suas fotos favoritas',
+      'Memorinhas — transforme suas fotos em ímãs artesanais personalizados. Peça agora em Canoas/RS.',
     );
 
     upsertMeta('name', 'twitter:card', 'summary_large_image');

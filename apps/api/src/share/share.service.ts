@@ -49,7 +49,7 @@ export class ShareService {
     const canonicalUrl = `${frontendUrl}/produtos/${product.id}`;
     const title = `${product.name} | ${storeName}`;
     const description = this.buildDescription(product, storeName);
-    const imageUrl = this.resolveImageUrl(product.product_imgs?.[0], baseUrl);
+    const imageUrl = product.ogImageUrl || this.resolveImageUrl(product.product_imgs?.[0], baseUrl);
 
     return this.render(
       {

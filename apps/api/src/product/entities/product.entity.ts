@@ -63,6 +63,9 @@ export class Product {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
+  @Column({ name: 'og_image_url', type: 'text', nullable: true })
+  ogImageUrl: string | null;
+
   @Column({ type: 'json', default: [] })
   attributes: Array<{
     fieldId?: string | null;
