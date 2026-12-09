@@ -1,8 +1,15 @@
-import { useRef } from 'react'
-import { ImagePlus, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
+import { useEffect, useRef, useState } from 'react'
+import { Plus, Upload, X } from 'lucide-react'
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  type CarouselApi,
+} from '@/components/ui/carousel'
 import { resolveStorageUrl } from '@/lib/storage-upload'
+import { cn } from '@/lib/utils'
 
 type ProductImagesFieldProps = {
   images: string[]
@@ -22,65 +29,189 @@ export function ProductImagesField({
   onRemovePending,
 }: ProductImagesFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const [carouselApi, setCarouselApi] = useState<CarouselApi>()
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [dragOver, setDragOver] = useState(false)
+
+  const slides: {
+    src: string
+    key: string
+    onRemove: () => void
+    pending?: boolean
+  }[] = [
+    ...images.map((url, i) => ({
+      src: resolveStorageUrl(url),
+      key: `img-${url}-${i}`,
+      onRemove: () => onRemoveImage(i),
+    })),
+    ...pendingPreviews.map((url, i) => ({
+      src: resolveStorageUrl(url),
+      key: `pending-${url}-${i}`,
+      onRemove: () => onRemovePending(i),
+      pending: true,
+    })),
+  ]
+
+  const total = slides.length
+
+  useEffect(() => {
+    if (!carouselApi) return
+    const syncIndex = () => setActiveIndex(carouselApi.selectedScrollSnap())
+    syncIndex()
+    carouselApi.on('select', syncIndex)
+    carouselApi.on('reInit', syncIndex)
+    return () => {
+      carouselApi.off('select', syncIndex)
+      carouselApi.off('reInit', syncIndex)
+    }
+  }, [carouselApi])
+
+  const openPicker = () => {
+    if (!disabled) inputRef.current?.click()
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    setDragOver(false)
+    if (disabled) return
+    onAddFiles(e.dataTransfer.files)
+  }
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <Label className="text-sm text-muted-foreground">Imagens</Label>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="rounded-xl h-8"
-          disabled={disabled}
-          onClick={() => inputRef.current?.click()}
-        >
-          <ImagePlus size={14} className="mr-1" />
-          Adicionar
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            onAddFiles(e.target.files)
-            e.target.value = ''
-          }}
-        />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {images.map((url, i) => (
-          <div key={url} className="relative w-16 h-16 rounded-xl overflow-hidden border">
-            <img src={resolveStorageUrl(url)} alt="" className="w-full h-full object-cover" />
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onRemoveImage(i)}
-              className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-background/90 text-muted-foreground hover:text-destructive"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        ))}
-        {pendingPreviews.map((url, i) => (
-          <div
-            key={url}
-            className="relative w-16 h-16 rounded-xl overflow-hidden border border-dashed"
+      <div
+        className={cn(
+          'relative rounded-xl overflow-hidden border border-border/60 bg-muted',
+          dragOver && 'ring-2 ring-primary ring-inset',
+        )}
+        onDragOver={(e) => {
+          e.preventDefault()
+          if (!disabled) setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={handleDrop}
+      >
+        {total === 0 ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={openPicker}
+            className={cn(
+              'w-full aspect-square flex flex-col items-center justify-center gap-2 text-muted-foreground transition-colors',
+              'hover:text-primary hover:bg-primary/5',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+              dragOver && 'bg-primary/10 text-primary',
+              disabled && 'opacity-50 cursor-not-allowed',
+            )}
           >
-            <img src={resolveStorageUrl(url)} alt="" className="w-full h-full object-cover" />
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onRemovePending(i)}
-              className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-background/90 text-muted-foreground hover:text-destructive"
+            <Upload size={28} strokeWidth={1.5} />
+            <span className="text-sm font-medium">Adicionar imagens</span>
+            <span className="text-xs">Clique ou arraste imagens para cá</span>
+          </button>
+        ) : (
+          <>
+            <Carousel
+              setApi={setCarouselApi}
+              opts={{ loop: false, align: 'start' }}
+              className="w-full"
             >
-              <X size={12} />
-            </button>
-          </div>
-        ))}
+              <CarouselContent className="ml-0">
+                {slides.map((slide) => (
+                  <CarouselItem key={slide.key} className="pl-0">
+                    <div className="relative w-full aspect-square">
+                      <img
+                        src={slide.src}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        draggable={false}
+                      />
+                      {slide.pending ? (
+                        <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-background/90 text-xs text-muted-foreground">
+                          Enviando
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={slide.onRemove}
+                        aria-label="Remover imagem"
+                        className="absolute top-2 right-2 p-1.5 rounded-full bg-background/90 text-muted-foreground hover:text-destructive shadow-sm"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </CarouselItem>
+                ))}
+
+                <CarouselItem className="pl-0">
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={openPicker}
+                    className={cn(
+                      'w-full aspect-square flex flex-col items-center justify-center gap-2 border-l border-dashed border-border text-muted-foreground transition-colors',
+                      'hover:text-primary hover:bg-primary/5',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                      disabled && 'opacity-50 cursor-not-allowed',
+                    )}
+                  >
+                    <Plus size={28} strokeWidth={1.5} />
+                    <span className="text-sm font-medium">Adicionar</span>
+                  </button>
+                </CarouselItem>
+              </CarouselContent>
+
+              {total > 0 ? (
+                <>
+                  <CarouselPrevious className="left-2 top-1/2 h-8 w-8 border border-border/60 bg-background/80 backdrop-blur hover:bg-background" />
+                  <CarouselNext className="right-2 top-1/2 h-8 w-8 border border-border/60 bg-background/80 backdrop-blur hover:bg-background" />
+                </>
+              ) : null}
+            </Carousel>
+
+            {total > 1 ? (
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+                {slides.map((slide, i) => (
+                  <button
+                    key={slide.key}
+                    type="button"
+                    onClick={() => carouselApi?.scrollTo(i)}
+                    aria-label={`Imagem ${i + 1}`}
+                    className={cn(
+                      'h-1.5 rounded-full transition-all',
+                      i === activeIndex
+                        ? 'w-5 bg-background'
+                        : 'w-1.5 bg-background/60 hover:bg-background/80',
+                    )}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
+
+      {dragOver ? (
+        <div className="rounded-xl border-2 border-dashed border-primary bg-primary/10 px-4 py-6 text-center text-sm text-primary">
+          Solte as imagens aqui
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Clique em Adicionar ou arraste imagens para cá.
+        </p>
+      )}
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          onAddFiles(e.target.files)
+          e.target.value = ''
+        }}
+      />
     </div>
   )
 }

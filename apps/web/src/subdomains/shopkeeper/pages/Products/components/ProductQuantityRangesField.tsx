@@ -58,6 +58,7 @@ export function ProductQuantityRangesField({
         <Label className="flex items-center gap-2 text-sm">
           <TrendingDown size={14} className="text-primary" />
           Faixas de preço por quantidade
+          <span className="text-destructive">*</span>
         </Label>
         <p className="text-xs text-muted-foreground">
           Defina o preço por unidade em cada faixa. Ex.: de 1 a 10 un por R$

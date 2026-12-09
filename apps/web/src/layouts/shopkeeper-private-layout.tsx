@@ -55,7 +55,7 @@ function ShopkeeperPrivateLayout() {
       <div className="md:hidden bg-background border-b border-border p-4 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <Logo size={32} />
-          <span className="text-label text-foreground">Lojista</span>
+          <span className="text-label text-foreground">Memorinhas Lojista</span>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle scope="panel" />

@@ -149,7 +149,7 @@ function OrderActionsMenu({ order }: { order: Order }) {
             <div
               ref={menuRef}
               style={{ top: coords.top, left: coords.left }}
-              className="fixed z-[100] w-48 rounded-lg border bg-background p-1 shadow-lg"
+              className="fixed z-100 w-48 rounded-lg border bg-background p-1 shadow-lg"
             >
               <button
                 type="button"

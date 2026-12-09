@@ -239,10 +239,12 @@ export class OfferService {
         startsAt: offer.startsAt,
         endsAt: offer.endsAt,
       };
-      withOffer.discountedValue = applyDiscount(
-        Number(product.value),
-        discountPercent,
-      );
+      if (product.value !== null && product.value !== undefined) {
+        withOffer.discountedValue = applyDiscount(
+          Number(product.value),
+          discountPercent,
+        );
+      }
     }
 
     return products;

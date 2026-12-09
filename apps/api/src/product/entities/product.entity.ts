@@ -21,8 +21,12 @@ export class Product {
   @Column({ nullable: false, type: 'text' })
   name: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: false })
-  value: number;
+  /**
+   * Preço da unidade avulsa (1 unidade).
+   * `null` = produto vendido somente em pacotes promocionais.
+   */
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  value: number | null;
 
   @ManyToOne(() => ProductType, (productType) => productType.products, {
     nullable: false,

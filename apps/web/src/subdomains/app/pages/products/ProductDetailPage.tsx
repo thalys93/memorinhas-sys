@@ -3,6 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { ArrowLeft, Camera, Minus, Plus, Share2, Star, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  type CarouselApi,
+} from '@/components/ui/carousel'
 import { StoreNotConfigured } from '@/components/store-not-configured'
 import { useStoreBranding } from '@/hooks/use-store-branding'
 import { usePublicProduct } from '@/hooks/queries'
@@ -155,16 +163,55 @@ export function ProductDetailPage() {
   const addItem = useCartStore((s) => s.addItem)
   const setStoreId = useCartStore((s) => s.setStoreId)
   const [activeImage, setActiveImage] = useState(0)
-  const [imageBroken, setImageBroken] = useState(false)
+  const [brokenImages, setBrokenImages] = useState<Set<number>>(new Set())
+  const [carouselApi, setCarouselApi] = useState<CarouselApi>()
   const [quantity, setQuantity] = useState(1)
   const [selectedTierId, setSelectedTierId] = useState<string | null>(null)
 
   useEffect(() => {
     setActiveImage(0)
-    setImageBroken(false)
+    setBrokenImages(new Set())
     setQuantity(1)
     setSelectedTierId(null)
   }, [id])
+
+  // Mantém o índice da imagem ativa sincronizado com o carousel (swipe/setas).
+  useEffect(() => {
+    if (!carouselApi) return
+    const syncIndex = () => setActiveImage(carouselApi.selectedScrollSnap())
+    syncIndex()
+    carouselApi.on('select', syncIndex)
+    carouselApi.on('reInit', syncIndex)
+    return () => {
+      carouselApi.off('select', syncIndex)
+      carouselApi.off('reInit', syncIndex)
+    }
+  }, [carouselApi])
+
+  useEffect(() => {
+    carouselApi?.scrollTo(0, true)
+  }, [id, carouselApi])
+
+  const markImageBroken = (index: number) => {
+    setBrokenImages((prev) => {
+      const next = new Set(prev)
+      next.add(index)
+      return next
+    })
+  }
+
+  // Produto vendido somente em pacotes (sem unidade avulsa):
+  // pré-seleciona o primeiro pacote e garante quantidade mínima.
+  useEffect(() => {
+    if (!product) return
+    const sortedTiers = sortPriceTiers(product.priceTiers)
+    const onlyPackages = product.value == null && sortedTiers.length > 0
+    if (!onlyPackages) return
+    const first = sortedTiers[0]
+    if (!first) return
+    setSelectedTierId((prev) => prev ?? first.id ?? null)
+    setQuantity((q) => Math.max(q, Number(first.quantity)))
+  }, [product])
 
   const pageMeta = useMemo<PageMeta | null>(() => {
     if (!product) return null
@@ -209,9 +256,9 @@ export function ProductDetailPage() {
       <div className="pt-16 min-h-screen bg-surface-alt pb-20">
         <div className="mx-4 md:mx-12 py-8 md:py-12">
           <div className="bg-background rounded-lg p-5 md:p-8">
-            <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 items-start">
-              <div className="w-full lg:w-[42%] max-w-[450px] aspect-square rounded-lg bg-muted animate-pulse shrink-0" />
-              <div className="flex-1 w-full space-y-4">
+            <div className="grid grid-cols-1 gap-8 items-start lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-10">
+              <div className="w-full max-w-[380px] aspect-square rounded-lg bg-muted animate-pulse mx-auto lg:mx-0" />
+              <div className="min-w-0 w-full space-y-4">
                 <div className="h-7 w-3/4 rounded bg-muted animate-pulse" />
                 <div className="h-14 w-full rounded bg-muted animate-pulse" />
                 <div className="h-10 w-1/2 rounded bg-muted animate-pulse" />
@@ -238,8 +285,6 @@ export function ProductDetailPage() {
   const images = (product.product_imgs ?? []).map((img) =>
     resolveStorageUrl(img),
   )
-  const selectedUrl = images[activeImage] ?? images[0]
-  const showImage = !!selectedUrl && !imageBroken
   const attributes = (product.attributes ?? [])
     .filter((row) => {
       if (!row.label?.trim()) return false
@@ -263,21 +308,32 @@ export function ProductDetailPage() {
   const quantityRanges = sortQuantityRanges(product.quantityRanges)
   const isRangePricing = pricingMode === 'ranges' && quantityRanges.length > 0
   const unitsPerItem = Math.max(1, Number(product.unitsPerItem) || 1)
-  const baseValue = Number(product.value)
+  const hasUnitPrice = product.value != null
+  const packagesOnly = !hasUnitPrice && hasTiers
+  const baseValue = Number(product.value ?? 0)
   const discountPercent = product.offer
     ? Number(product.offer.discountPercent)
     : null
-  const selectedTier = selectedTierId
-    ? (tiers.find((tier) => tier.id === selectedTierId) ?? null)
+  const effectiveTierId =
+    selectedTierId ?? (packagesOnly ? (tiers[0]?.id ?? null) : null)
+  const selectedTier = effectiveTierId
+    ? (tiers.find((tier) => tier.id === effectiveTierId) ?? null)
     : null
   const packageQuantity = selectedTier ? Number(selectedTier.quantity) : 1
+  const qtyStep = packagesOnly && selectedTier ? packageQuantity : 1
   const pricingInput = {
     baseUnitPrice: baseValue,
     packageQuantity: selectedTier ? packageQuantity : null,
     packageTotalPrice: selectedTier ? Number(selectedTier.totalPrice) : null,
     discountPercent,
   }
-  const purchaseQuantity = quantity
+  const purchaseQuantity =
+    packagesOnly && selectedTier
+      ? Math.max(
+          packageQuantity,
+          Math.ceil(quantity / packageQuantity) * packageQuantity,
+        )
+      : quantity
   const rangeComputed = isRangePricing
     ? computeRangePricing({
         quantity: purchaseQuantity,
@@ -351,6 +407,7 @@ export function ProductDetailPage() {
   }
 
   const handleAdd = () => {
+    if (packagesOnly && !selectedTier) return
     setStoreId(store.id)
     addItem(buildCartItemPayload(product, selectedTier, purchaseQuantity))
   }
@@ -364,6 +421,7 @@ export function ProductDetailPage() {
   }
 
   const handleCustomize = () => {
+    if (packagesOnly && !selectedTier) return
     setStoreId(store.id)
     const cartItemId = addItem(
       buildCartItemPayload(product, selectedTier, purchaseQuantity),
@@ -387,31 +445,61 @@ export function ProductDetailPage() {
         </nav>
 
         <div className="bg-background rounded-lg p-5 md:p-8">
-          <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 items-start">
-            <div className="w-full lg:w-[42%] max-w-[450px] shrink-0 space-y-3 mx-auto lg:mx-0">
-              <div className="aspect-square rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-                {showImage ? (
-                  <img
-                    key={selectedUrl}
-                    src={selectedUrl}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                    onError={() => setImageBroken(true)}
-                  />
-                ) : (
-                  <Camera size={44} strokeWidth={1.5} className="text-primary" />
-                )}
-              </div>
+          <div className="grid grid-cols-1 gap-8 items-start lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-10">
+            <div className="w-full max-w-[380px] mx-auto lg:mx-0 space-y-3">
+              <Carousel
+                setApi={setCarouselApi}
+                opts={{ loop: images.length > 1, align: 'start' }}
+                className="w-full"
+              >
+                <CarouselContent className="ml-0">
+                  {images.length > 0 ? (
+                    images.map((url, index) => (
+                      <CarouselItem key={`${url}-${index}`} className="pl-0">
+                        <div className="aspect-square rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+                          {brokenImages.has(index) ? (
+                            <Camera
+                              size={44}
+                              strokeWidth={1.5}
+                              className="text-primary"
+                            />
+                          ) : (
+                            <img
+                              src={url}
+                              alt={`${product.name} — imagem ${index + 1}`}
+                              className="w-full h-full object-cover"
+                              onError={() => markImageBroken(index)}
+                            />
+                          )}
+                        </div>
+                      </CarouselItem>
+                    ))
+                  ) : (
+                    <CarouselItem className="pl-0">
+                      <div className="aspect-square rounded-lg bg-muted flex items-center justify-center">
+                        <Camera
+                          size={44}
+                          strokeWidth={1.5}
+                          className="text-primary"
+                        />
+                      </div>
+                    </CarouselItem>
+                  )}
+                </CarouselContent>
+                {images.length > 1 ? (
+                  <>
+                    <CarouselPrevious className="left-2 top-1/2 h-8 w-8 border border-border/60 bg-background/80 backdrop-blur hover:bg-background" />
+                    <CarouselNext className="right-2 top-1/2 h-8 w-8 border border-border/60 bg-background/80 backdrop-blur hover:bg-background" />
+                  </>
+                ) : null}
+              </Carousel>
               {images.length > 1 ? (
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((url, index) => (
                     <button
                       key={`${url}-${index}`}
                       type="button"
-                      onClick={() => {
-                        setActiveImage(index)
-                        setImageBroken(false)
-                      }}
+                      onClick={() => carouselApi?.scrollTo(index)}
                       className={cn(
                         'shrink-0 w-14 h-14 rounded-md overflow-hidden border-2 transition-colors',
                         index === activeImage
@@ -430,7 +518,7 @@ export function ProductDetailPage() {
               ) : null}
             </div>
 
-            <div className="flex-1 min-w-0 w-full space-y-5">
+            <div className="min-w-0 w-full space-y-5">
               <div className="space-y-2">
                 <p className="text-label text-muted-foreground uppercase tracking-wider">
                   {productTypeLabel(product.productType?.name)}
@@ -537,12 +625,13 @@ export function ProductDetailPage() {
                     Pacotes promocionais
                   </h2>
                   <div className="grid gap-2 sm:grid-cols-2">
+                    {hasUnitPrice ? (
                     <button
                       type="button"
                       onClick={() => selectTier(null)}
                       className={cn(
                         'rounded-lg border p-3 text-left transition-colors',
-                        selectedTierId === null
+                        effectiveTierId === null
                           ? 'border-primary bg-primary/5'
                           : 'border-border/60 bg-card hover:border-primary/40',
                       )}
@@ -564,6 +653,7 @@ export function ProductDetailPage() {
                         /un
                       </p>
                     </button>
+                    ) : null}
 
                     {tiers.map((tier) => {
                       const tierPrice = applyDiscountPercent(
@@ -580,7 +670,7 @@ export function ProductDetailPage() {
                             ),
                           )
                         : 0
-                      const active = selectedTierId === tier.id
+                      const active = effectiveTierId === tier.id
 
                       return (
                         <button
@@ -616,9 +706,9 @@ export function ProductDetailPage() {
                     })}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    O preço do pacote é fechado. Se a quantidade não fechar um
-                    pacote, as unidades restantes são cobradas pelo preço
-                    avulso.
+                    {packagesOnly
+                      ? 'Produto vendido somente em pacotes: a quantidade é sempre múltipla do pacote escolhido.'
+                      : 'O preço do pacote é fechado. Se a quantidade não fechar um pacote, as unidades restantes são cobradas pelo preço avulso.'}
                   </p>
                 </section>
               ) : null}
@@ -716,21 +806,23 @@ export function ProductDetailPage() {
                     variant="outline"
                     size="icon"
                     className="h-8 w-8 rounded-full"
-                    disabled={quantity <= minQuantity}
+                    disabled={purchaseQuantity <= minQuantity}
                     onClick={() =>
-                      setQuantity((q) => Math.max(minQuantity, q - 1))
+                      setQuantity(
+                        Math.max(minQuantity, purchaseQuantity - qtyStep),
+                      )
                     }
                   >
                     <Minus size={14} />
                   </Button>
                   <span className="w-10 text-center text-sm font-semibold">
-                    {quantity}
+                    {purchaseQuantity}
                   </span>
                   <Button
                     variant="outline"
                     size="icon"
                     className="h-8 w-8 rounded-full"
-                    onClick={() => setQuantity((q) => q + 1)}
+                    onClick={() => setQuantity(purchaseQuantity + qtyStep)}
                   >
                     <Plus size={14} />
                   </Button>

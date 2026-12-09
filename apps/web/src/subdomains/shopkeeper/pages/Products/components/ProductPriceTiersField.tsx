@@ -10,6 +10,7 @@ import type { ProductPriceTier } from '@/types/api'
 type ProductPriceTiersFieldProps = {
   basePrice: number
   tiers: ProductPriceTier[]
+  required?: boolean
   disabled?: boolean
   onChange: (tiers: ProductPriceTier[]) => void
 }
@@ -17,6 +18,7 @@ type ProductPriceTiersFieldProps = {
 export function ProductPriceTiersField({
   basePrice,
   tiers,
+  required,
   disabled,
   onChange,
 }: ProductPriceTiersFieldProps) {
@@ -68,6 +70,9 @@ export function ProductPriceTiersField({
           <Label className="flex items-center gap-2 text-sm">
             <TrendingDown size={14} className="text-primary" />
             Pacotes promocionais
+            {required ? (
+              <span className="text-destructive">*</span>
+            ) : null}
           </Label>
           <p className="text-xs text-muted-foreground">
             Venda N unidades por um preço fechado (ex.: 3 unidades por R$
@@ -83,15 +88,17 @@ export function ProductPriceTiersField({
 
       {enabled ? (
         <div className="space-y-3">
-          <div className="flex items-center gap-3 rounded-lg bg-card px-3 py-2 text-sm">
-            <span className="w-24 shrink-0 text-muted-foreground">
-              1 unidade
-            </span>
-            <span className="font-medium">
-              R$ {formatMoney(Number(basePrice))}
-            </span>
-            <span className="text-xs text-muted-foreground">preço avulso</span>
-          </div>
+          {Number(basePrice) > 0 ? (
+            <div className="flex items-center gap-3 rounded-lg bg-card px-3 py-2 text-sm">
+              <span className="w-24 shrink-0 text-muted-foreground">
+                1 unidade
+              </span>
+              <span className="font-medium">
+                R$ {formatMoney(Number(basePrice))}
+              </span>
+              <span className="text-xs text-muted-foreground">preço avulso</span>
+            </div>
+          ) : null}
 
           {tiers.map((tier, index) => {
             const quantity = Number(tier.quantity)

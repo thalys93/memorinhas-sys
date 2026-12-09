@@ -62,6 +62,7 @@ function ProductPrice({ product }: { product: Product }) {
   const hasOffer =
     Boolean(product.offer) &&
     product.discountedValue !== undefined &&
+    product.value != null &&
     Number(product.discountedValue) < Number(product.value)
   const tierCount = product.priceTiers?.length ?? 0
   const rangeCount = product.quantityRanges?.length ?? 0
@@ -83,9 +84,11 @@ function ProductPrice({ product }: { product: Product }) {
         </>
       ) : (
         <span className="text-base">
-          {`R$ ${Number(product.value).toLocaleString('pt-BR', {
-            minimumFractionDigits: 2,
-          })}`}
+          {product.value == null
+            ? '—'
+            : `R$ ${Number(product.value).toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+              })}`}
         </span>
       )}
       {tierCount > 0 ? (

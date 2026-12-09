@@ -17,12 +17,13 @@ import { StatCard } from '../../components/StatCard'
 import { useMe, useOrdersSummary, useProducts, useStore } from '@/hooks/queries'
 import { formatMoney } from '@/lib/freight'
 import { normalizeInstagramHandle } from '@/lib/store-contact'
+import { Shimmer } from '@shimmer-from-structure/react'
 
 export const DashboardPage = () => {
-  const { data: me } = useMe()
-  const { data: storeData } = useStore()
-  const { data: productsData } = useProducts()
-  const { data: summary } = useOrdersSummary()
+  const { data: me, isLoading: meLoading } = useMe()
+  const { data: storeData, isLoading: storeLoading } = useStore()
+  const { data: productsData, isLoading: productsLoading } = useProducts()
+  const { data: summary, isLoading: summaryLoading } = useOrdersSummary()
 
   const store = storeData
   const kitCount =
@@ -37,6 +38,8 @@ export const DashboardPage = () => {
   const revenue = summary?.revenue ?? 0
   const averageTicket = summary?.averageTicket ?? 0
 
+  const loadingData = meLoading || storeLoading || productsLoading || summaryLoading
+
   const quickActions = [
     { to: '/lojista/pedidos', label: 'Ver pedidos', icon: ShoppingBag },
     { to: '/lojista/produtos/novo', label: 'Criar novo produto', icon: Plus },
@@ -46,6 +49,7 @@ export const DashboardPage = () => {
   ]
 
   return (
+    <Shimmer loading={loadingData}>
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
@@ -140,5 +144,6 @@ export const DashboardPage = () => {
         </Card>
       </div>
     </div>
+    </Shimmer>
   )
 }

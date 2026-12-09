@@ -26,6 +26,7 @@ import {
 } from '@/lib/order-status'
 import { whatsappUrl } from '@/lib/store-contact'
 import { toast } from '@/lib/toast'
+import { Shimmer } from '@shimmer-from-structure/react'
 
 export const OrderDetailPage = () => {
   const { id = '' } = useParams()
@@ -33,13 +34,7 @@ export const OrderDetailPage = () => {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const { data: order, isLoading, isError } = useOrder(id)
   const notifyEmail = useNotifyOrderEmail()
-  const deleteOrder = useDeleteOrder()
-
-  if (isLoading) {
-    return (
-      <p className="text-muted-foreground text-sm">Carregando pedido...</p>
-    )
-  }
+  const deleteOrder = useDeleteOrder()  
 
   if (isError || !order) {
     return (
@@ -82,6 +77,7 @@ export const OrderDetailPage = () => {
   }
 
   return (
+    <Shimmer loading={isLoading}>
     <div className="space-y-6 md:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
@@ -349,5 +345,6 @@ export const OrderDetailPage = () => {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </Shimmer>
   )
 }

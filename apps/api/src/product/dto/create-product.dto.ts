@@ -115,10 +115,16 @@ export class CreateProductDto {
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({ example: 49.9 })
+  @ApiPropertyOptional({
+    example: 49.9,
+    nullable: true,
+    description:
+      'Preço da unidade avulsa (1 unidade). Omitir/`null` = produto vendido somente em pacotes promocionais (válido apenas com pricingMode = packages).',
+  })
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  value: number;
+  value?: number | null;
 
   @ApiPropertyOptional({
     type: [ProductPriceTierDto],

@@ -21,6 +21,7 @@ type ProductAttributesFieldProps = {
   value: ProductAttribute[]
   onChange: (next: ProductAttribute[]) => void
   disabled?: boolean
+  showLabel?: boolean
 }
 
 function defaultValueForField(field: ProductAttributeField): ProductAttribute['value'] {
@@ -51,6 +52,7 @@ export function ProductAttributesField({
   value,
   onChange,
   disabled,
+  showLabel = true,
 }: ProductAttributesFieldProps) {
   const { data: catalog = [] } = useActiveProductAttributeFields()
   const [choosingField, setChoosingField] = useState(false)
@@ -114,7 +116,11 @@ export function ProductAttributesField({
 
   return (
     <div className="space-y-3">
-      <Label className="text-sm text-muted-foreground">Informações extras</Label>
+      {showLabel ? (
+        <Label className="text-sm text-muted-foreground">
+          Informações extras
+        </Label>
+      ) : null}
 
       {value.length === 0 && !choosingField ? (
         <p className="text-xs text-muted-foreground">

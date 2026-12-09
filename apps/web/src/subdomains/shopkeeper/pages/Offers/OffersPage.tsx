@@ -44,6 +44,7 @@ import {
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import type { Offer, Product } from '@/types/api'
+import { Shimmer } from '@shimmer-from-structure/react'
 
 type OfferFormState = {
   id?: string
@@ -286,346 +287,343 @@ export function OffersPage() {
     } finally {
       setDeleting(null)
     }
-  }
-
-  if (isLoading) {
-    return (
-      <p className="text-muted-foreground text-sm">Carregando ofertas...</p>
-    )
-  }
+  }  
 
   return (
-    <div className="space-y-6 md:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-        <div>
-          <h1 className="text-section-title text-foreground mb-1">Ofertas</h1>
-          <p className="text-muted-foreground text-sm">
-            Crie descontos por percentual e aplique em vários produtos.
-          </p>
+    <Shimmer loading={isLoading}>
+      <div className="space-y-6 md:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+          <div>
+            <h1 className="text-section-title text-foreground mb-1">Ofertas</h1>
+            <p className="text-muted-foreground text-sm">
+              Crie descontos por percentual e aplique em vários produtos.
+            </p>
+          </div>
+          <Button className="rounded-xl" onClick={openCreate}>
+            <Plus size={16} className="mr-2" /> Nova oferta
+          </Button>
         </div>
-        <Button className="rounded-xl" onClick={openCreate}>
-          <Plus size={16} className="mr-2" /> Nova oferta
-        </Button>
-      </div>
 
-      {offers.length === 0 ? (
-        <Card className="rounded-2xl p-10 text-center space-y-3">
-          <BadgePercent className="mx-auto text-muted-foreground" size={36} />
-          <p className="text-foreground font-medium">Nenhuma oferta criada</p>
-          <p className="text-muted-foreground text-sm">
-            Crie uma oferta para aplicar desconto em um ou mais produtos.
-          </p>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {offers.map((offer) => {
-            const status = offerStatus(offer)
-            const offerProducts = offer.products ?? []
-            return (
-              <Card
-                key={offer.id}
-                className={cn(
-                  'rounded-2xl p-5 space-y-4',
-                  !offer.active && 'opacity-70',
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <BadgePercent size={18} />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-base font-medium truncate">
-                          {offer.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {offerProducts.length} produto
-                          {offerProducts.length === 1 ? '' : 's'}
-                        </p>
+        {offers.length === 0 ? (
+          <Card className="rounded-2xl p-10 text-center space-y-3">
+            <BadgePercent className="mx-auto text-muted-foreground" size={36} />
+            <p className="text-foreground font-medium">Nenhuma oferta criada</p>
+            <p className="text-muted-foreground text-sm">
+              Crie uma oferta para aplicar desconto em um ou mais produtos.
+            </p>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {offers.map((offer) => {
+              const status = offerStatus(offer)
+              const offerProducts = offer.products ?? []
+              return (
+                <Card
+                  key={offer.id}
+                  className={cn(
+                    'rounded-2xl p-5 space-y-4',
+                    !offer.active && 'opacity-70',
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <BadgePercent size={18} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-base font-medium truncate">
+                            {offer.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {offerProducts.length} produto
+                            {offerProducts.length === 1 ? '' : 's'}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="rounded-xl"
-                      onClick={() => openEdit(offer)}
-                    >
-                      <Pencil size={16} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="rounded-xl text-muted-foreground hover:text-destructive"
-                      onClick={() => setDeleting(offer)}
-                    >
-                      <Trash2 size={16} />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary" className="text-sm">
-                    {formatPercent(offer.discountPercent)} OFF
-                  </Badge>
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold',
-                      status.className,
-                    )}
-                  >
-                    {status.label}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CalendarDays size={13} /> {periodLabel(offer)}
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                    Produtos
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {offerProducts.slice(0, 6).map((product) => (
-                      <span
-                        key={product.id}
-                        className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-2 py-1 text-xs"
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="rounded-xl"
+                        onClick={() => openEdit(offer)}
                       >
-                        <Tag size={11} className="text-muted-foreground" />
-                        {product.name}
-                      </span>
-                    ))}
-                    {offerProducts.length > 6 ? (
-                      <span className="text-xs text-muted-foreground self-center">
-                        +{offerProducts.length - 6}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-border/60 pt-3">
-                  <span className="text-sm text-muted-foreground">
-                    Oferta ativa
-                  </span>
-                  <Switch
-                    checked={offer.active}
-                    disabled={updateOffer.isPending}
-                    onCheckedChange={() => handleToggleActive(offer)}
-                    aria-label={
-                      offer.active ? 'Desativar oferta' : 'Ativar oferta'
-                    }
-                  />
-                </div>
-              </Card>
-            )
-          })}
-        </div>
-      )}
-
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          if (!open && !saving) setDialogOpen(false)
-        }}
-      >
-        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>
-              {form.id ? 'Editar oferta' : 'Nova oferta'}
-            </DialogTitle>
-            <DialogDescription>
-              Defina o percentual, o período e os produtos que receberão o
-              desconto.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="grow overflow-y-auto pr-1 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-4">
-              <div className="space-y-2">
-                <Label>Nome da oferta</Label>
-                <Input
-                  value={form.name}
-                  onChange={(e) => patch({ name: e.target.value })}
-                  placeholder="Ex: Oferta de encerramento"
-                  className="rounded mt-2"
-                  icon={<Tag size={16} />}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Desconto (%)</Label>
-                <Input
-                  type="number"
-                  min={0.01}
-                  max={100}
-                  step="0.01"
-                  value={form.discountPercent}
-                  onChange={(e) => patch({ discountPercent: e.target.value })}
-                  placeholder="25"
-                  className="rounded mt-2"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Início (opcional)</Label>
-                <Input
-                  type="datetime-local"
-                  value={form.startsAt}
-                  onChange={(e) => patch({ startsAt: e.target.value })}
-                  className="rounded mt-2"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Fim (opcional)</Label>
-                <Input
-                  type="datetime-local"
-                  value={form.endsAt}
-                  onChange={(e) => patch({ endsAt: e.target.value })}
-                  className="rounded mt-2"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
-              <div>
-                <p className="text-sm font-medium">Oferta ativa</p>
-                <p className="text-xs text-muted-foreground">
-                  Inativas não aplicam desconto aos clientes.
-                </p>
-              </div>
-              <Switch
-                checked={form.active}
-                onCheckedChange={(active) => patch({ active })}
-              />
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <Label>Produtos da oferta</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {form.productIds.length} selecionado
-                    {form.productIds.length === 1 ? '' : 's'}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-xl"
-                  disabled={filteredProducts.length === 0}
-                  onClick={toggleAllVisible}
-                >
-                  {allVisibleSelected ? (
-                    'Limpar seleção'
-                  ) : (
-                    <>
-                      <Check size={14} className="mr-1.5" />
-                      Selecionar todos
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              <Input
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Buscar produto..."
-                className="rounded"
-                icon={<Search size={16} className="text-muted-foreground" />}
-              />
-
-              <div className="max-h-64 overflow-y-auto rounded border border-border/60 divide-y divide-border/60">
-                {productsLoading ? (
-                  <p className="p-4 text-sm text-muted-foreground">
-                    Carregando produtos...
-                  </p>
-                ) : filteredProducts.length === 0 ? (
-                  <p className="p-4 text-sm text-muted-foreground">
-                    Nenhum produto encontrado.
-                  </p>
-                ) : (
-                  filteredProducts.map((product) => {
-                    const checked = selectedIds.has(product.id)
-                    return (
-                      <label
-                        key={product.id}
-                        className={cn(
-                          'flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors',
-                          checked ? 'bg-primary/5' : 'hover:bg-muted/40',
-                        )}
+                        <Pencil size={16} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="rounded-xl text-muted-foreground hover:text-destructive"
+                        onClick={() => setDeleting(offer)}
                       >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleProduct(product)}
-                          className="rounded border-input accent-primary"
-                        />
-                        <span className="grow min-w-0 text-sm truncate">
+                        <Trash2 size={16} />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary" className="text-sm">
+                      {formatPercent(offer.discountPercent)} OFF
+                    </Badge>
+                    <span
+                      className={cn(
+                        'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold',
+                        status.className,
+                      )}
+                    >
+                      {status.label}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <CalendarDays size={13} /> {periodLabel(offer)}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                      Produtos
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {offerProducts.slice(0, 6).map((product) => (
+                        <span
+                          key={product.id}
+                          className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-2 py-1 text-xs"
+                        >
+                          <Tag size={11} className="text-muted-foreground" />
                           {product.name}
                         </span>
-                        <span className="text-xs text-muted-foreground shrink-0">
-                          R${' '}
-                          {Number(product.value).toLocaleString('pt-BR', {
-                            minimumFractionDigits: 2,
-                          })}
+                      ))}
+                      {offerProducts.length > 6 ? (
+                        <span className="text-xs text-muted-foreground self-center">
+                          +{offerProducts.length - 6}
                         </span>
-                      </label>
-                    )
-                  })
-                )}
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-border/60 pt-3">
+                    <span className="text-sm text-muted-foreground">
+                      Oferta ativa
+                    </span>
+                    <Switch
+                      checked={offer.active}
+                      disabled={updateOffer.isPending}
+                      onCheckedChange={() => handleToggleActive(offer)}
+                      aria-label={
+                        offer.active ? 'Desativar oferta' : 'Ativar oferta'
+                      }
+                    />
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+        )}
+
+        <Dialog
+          open={dialogOpen}
+          onOpenChange={(open) => {
+            if (!open && !saving) setDialogOpen(false)
+          }}
+        >
+          <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+            <DialogHeader>
+              <DialogTitle>
+                {form.id ? 'Editar oferta' : 'Nova oferta'}
+              </DialogTitle>
+              <DialogDescription>
+                Defina o percentual, o período e os produtos que receberão o
+                desconto.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="grow overflow-y-auto pr-1 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-4">
+                <div className="space-y-2">
+                  <Label>Nome da oferta</Label>
+                  <Input
+                    value={form.name}
+                    onChange={(e) => patch({ name: e.target.value })}
+                    placeholder="Ex: Oferta de encerramento"
+                    className="rounded mt-2"
+                    icon={<Tag size={16} />}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Desconto (%)</Label>
+                  <Input
+                    type="number"
+                    min={0.01}
+                    max={100}
+                    step="0.01"
+                    value={form.discountPercent}
+                    onChange={(e) => patch({ discountPercent: e.target.value })}
+                    placeholder="25"
+                    className="rounded mt-2"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Início (opcional)</Label>
+                  <Input
+                    type="datetime-local"
+                    value={form.startsAt}
+                    onChange={(e) => patch({ startsAt: e.target.value })}
+                    className="rounded mt-2"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Fim (opcional)</Label>
+                  <Input
+                    type="datetime-local"
+                    value={form.endsAt}
+                    onChange={(e) => patch({ endsAt: e.target.value })}
+                    className="rounded mt-2"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
+                <div>
+                  <p className="text-sm font-medium">Oferta ativa</p>
+                  <p className="text-xs text-muted-foreground">
+                    Inativas não aplicam desconto aos clientes.
+                  </p>
+                </div>
+                <Switch
+                  checked={form.active}
+                  onCheckedChange={(active) => patch({ active })}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Label>Produtos da oferta</Label>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {form.productIds.length} selecionado
+                      {form.productIds.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl"
+                    disabled={filteredProducts.length === 0}
+                    onClick={toggleAllVisible}
+                  >
+                    {allVisibleSelected ? (
+                      'Limpar seleção'
+                    ) : (
+                      <>
+                        <Check size={14} className="mr-1.5" />
+                        Selecionar todos
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                <Input
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Buscar produto..."
+                  className="rounded"
+                  icon={<Search size={16} className="text-muted-foreground" />}
+                />
+
+                <div className="max-h-64 overflow-y-auto rounded border border-border/60 divide-y divide-border/60">
+                  {productsLoading ? (
+                    <p className="p-4 text-sm text-muted-foreground">
+                      Carregando produtos...
+                    </p>
+                  ) : filteredProducts.length === 0 ? (
+                    <p className="p-4 text-sm text-muted-foreground">
+                      Nenhum produto encontrado.
+                    </p>
+                  ) : (
+                    filteredProducts.map((product) => {
+                      const checked = selectedIds.has(product.id)
+                      return (
+                        <label
+                          key={product.id}
+                          className={cn(
+                            'flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors',
+                            checked ? 'bg-primary/5' : 'hover:bg-muted/40',
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleProduct(product)}
+                            className="rounded border-input accent-primary"
+                          />
+                          <span className="grow min-w-0 text-sm truncate">
+                            {product.name}
+                          </span>
+                          <span className="text-xs text-muted-foreground shrink-0">
+                            {product.value == null
+                              ? '—'
+                              : `R$ ${Number(product.value).toLocaleString('pt-BR', {
+                                  minimumFractionDigits: 2,
+                                })}`}
+                          </span>
+                        </label>
+                      )
+                    })
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <DialogFooter className="border-t pt-4">
-            <Button
-              variant="outline"
-              className="rounded-xl"
-              disabled={saving}
-              onClick={() => setDialogOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              className="rounded-xl min-w-28"
-              isLoading={saving}
-              onClick={handleSave}
-            >
-              {form.id ? 'Salvar' : 'Criar oferta'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter className="border-t pt-4">
+              <Button
+                variant="outline"
+                className="rounded-xl"
+                disabled={saving}
+                onClick={() => setDialogOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                className="rounded-xl min-w-28"
+                isLoading={saving}
+                onClick={handleSave}
+              >
+                {form.id ? 'Salvar' : 'Criar oferta'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-      <AlertDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remover oferta?</AlertDialogTitle>
-            <AlertDialogDescription>
-              A oferta "{deleting?.name}" será removida. Os produtos voltam ao
-              preço normal.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={handleDelete}
-            >
-              Remover
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+        <AlertDialog
+          open={Boolean(deleting)}
+          onOpenChange={(open) => {
+            if (!open) setDeleting(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remover oferta?</AlertDialogTitle>
+              <AlertDialogDescription>
+                A oferta "{deleting?.name}" será removida. Os produtos voltam ao
+                preço normal.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={handleDelete}
+              >
+                Remover
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </Shimmer>
   )
 }

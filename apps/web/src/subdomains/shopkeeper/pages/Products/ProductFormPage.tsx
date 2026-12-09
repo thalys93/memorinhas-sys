@@ -24,6 +24,7 @@ import {
   sanitizeQuantityRanges,
   type ProductFormState,
 } from './components/product-form-utils'
+import { Shimmer } from '@shimmer-from-structure/react'
 
 export const ProductFormPage = () => {
   const { id } = useParams<{ id: string }>()
@@ -80,8 +81,12 @@ export const ProductFormPage = () => {
 
   const handleSave = async () => {
     if (!storeId) return
-    if (!form.name.trim() || form.value < 0) {
+    if (!form.name.trim() || (form.value ?? 0) < 0) {
       toast('Preencha nome e preço válidos')
+      return
+    }
+    if (form.pricingMode !== 'packages' && form.value == null) {
+      toast('Informe o preço do produto')
       return
     }
     if (!form.productTypeId) {
@@ -92,6 +97,14 @@ export const ProductFormPage = () => {
     const priceTiersError = priceTiersValidationError(form.priceTiers)
     if (form.pricingMode === 'packages' && priceTiersError) {
       toast(priceTiersError)
+      return
+    }
+    if (
+      form.pricingMode === 'packages' &&
+      form.value == null &&
+      form.priceTiers.length === 0
+    ) {
+      toast('Sem preço avulso, adicione ao menos um pacote promocional')
       return
     }
 
@@ -119,7 +132,10 @@ export const ProductFormPage = () => {
       const product_imgs = [...form.product_imgs, ...uploaded]
       const payload = {
         name: form.name.trim(),
-        value: form.value,
+        value:
+          form.pricingMode === 'packages' && (form.value == null || form.value <= 0)
+            ? null
+            : form.value,
         productTypeId: form.productTypeId,
         product_imgs,
         freight: form.freight,
@@ -159,11 +175,7 @@ export const ProductFormPage = () => {
     } finally {
       setSaving(false)
     }
-  }
-
-  if (storeLoading) {
-    return <p className="text-muted-foreground text-sm">Carregando...</p>
-  }
+  }  
 
   if (storeError || !store) {
     return (
@@ -187,57 +199,59 @@ export const ProductFormPage = () => {
   }
 
   return (
-    <div className="w-full space-y-6 md:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
-      <div className="space-y-2">
-        <Link
-          to="/lojista/produtos"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft size={14} /> Produtos
-        </Link>
-        <h1 className="text-section-title text-foreground">
-          {isNew ? 'Novo produto' : 'Editar produto'}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {isNew
-            ? 'Cadastre um kit, ímã ou acessório.'
-            : 'Atualize os dados do produto.'}
-        </p>
-      </div>
-
-      <Card className="rounded-sm p-2 w-full">
-        <CardHeader>
-          <CardTitle className="text-lg">Dados do produto</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ProductForm value={form} onChange={setForm} disabled={saving} />
-        </CardContent>
-      </Card>
-
-      <div className="fixed bottom-0 inset-x-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
-        <div className="mx-auto max-w-5xl px-4 py-3 flex items-center justify-end gap-3">
-          <Button
-            variant="outline"
-            className="rounded-sm"
-            disabled={saving}
-            onClick={() => navigate('/lojista/produtos')}
+    <Shimmer loading={storeLoading || productLoading}>
+      <div className="w-full space-y-6 md:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
+        <div className="space-y-2">
+          <Link
+            to="/lojista/produtos"
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
-            Cancelar
-          </Button>
-          <Button
-            className="rounded-sm min-w-28"
-            isLoading={saving}
-            onClick={handleSave}
-          >
-            {saving ? 'Salvando...' : (
-              <>
-                <Save size={16} className="mr-2" />
-                Salvar
-              </>
-            )}
-          </Button>
+            <ArrowLeft size={14} /> Produtos
+          </Link>
+          <h1 className="text-section-title text-foreground">
+            {isNew ? 'Novo produto' : 'Editar produto'}
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            {isNew
+              ? 'Cadastre um kit, ímã ou acessório.'
+              : 'Atualize os dados do produto.'}
+          </p>
+        </div>
+
+        <Card className="rounded-sm p-2 w-full">
+          <CardHeader>
+            <CardTitle className="text-lg">Dados do produto</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ProductForm value={form} onChange={setForm} disabled={saving} />
+          </CardContent>
+        </Card>
+
+        <div className="fixed bottom-0 inset-x-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
+          <div className="mx-auto max-w-5xl px-4 py-3 flex items-center justify-end gap-3">
+            <Button
+              variant="outline"
+              className="rounded-sm"
+              disabled={saving}
+              onClick={() => navigate('/lojista/produtos')}
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="rounded-sm min-w-28"
+              isLoading={saving}
+              onClick={handleSave}
+            >
+              {saving ? 'Salvando...' : (
+                <>
+                  <Save size={16} className="mr-2" />
+                  Salvar
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </Shimmer>
   )
 }

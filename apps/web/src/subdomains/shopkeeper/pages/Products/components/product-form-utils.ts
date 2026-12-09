@@ -11,7 +11,8 @@ import { normalizeHex } from '@/lib/theme-color'
 
 export type ProductFormState = {
   name: string
-  value: number
+  /** `null` = sem unidade avulsa (somente pacotes). */
+  value: number | null
   productTypeId: string
   product_imgs: string[]
   freight: boolean
@@ -36,7 +37,7 @@ export function inferPricingMode(product: Product): ProductPricingMode {
 export function productToFormState(product: Product): ProductFormState {
   return {
     name: product.name,
-    value: Number(product.value),
+    value: product.value == null ? null : Number(product.value),
     productTypeId: product.productType?.id ?? '',
     product_imgs: product.product_imgs ?? [],
     freight: Boolean(product.freight),
@@ -63,7 +64,7 @@ export function emptyProductFormState(
 ): ProductFormState {
   return {
     name: '',
-    value: 0,
+    value: null,
     productTypeId: defaultType?.id ?? '',
     product_imgs: [],
     freight: false,

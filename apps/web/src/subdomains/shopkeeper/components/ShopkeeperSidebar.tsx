@@ -63,6 +63,12 @@ export const ShopkeeperSidebar = ({
     setIsMobileMenuOpen(false)
   }
 
+  const goToSite = () => {
+    enableShopkeeperSitePreview()
+    navigate('/?from=painel')
+    window.scrollTo(0, 0)
+  }
+
   return (
     <div className={cn('flex h-full flex-col', isCollapsed && 'items-center')}>
       <div
@@ -72,12 +78,17 @@ export const ShopkeeperSidebar = ({
         )}
       >
         {!isCollapsed ? (
-          <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={goToSite}
+            title="Ver site"
+            className="flex items-center gap-3 min-w-0"
+          >
             <Logo size={32} />
             <span className="text-label text-foreground tracking-tight whitespace-nowrap">
-              Lojista
+              Memorinhas Lojista
             </span>
-          </div>
+          </button>
         ) : null}
         <button
           type="button"
@@ -158,11 +169,7 @@ export const ShopkeeperSidebar = ({
           variant="ghost"
           size={isCollapsed ? 'icon' : 'default'}
           title="Ver site"
-          onClick={() => {
-            enableShopkeeperSitePreview()
-            navigate('/?from=painel')
-            window.scrollTo(0, 0)
-          }}
+          onClick={goToSite}
           className={cn(
             isCollapsed ? 'h-10 w-10 rounded-xl' : 'w-full justify-start gap-3',
           )}

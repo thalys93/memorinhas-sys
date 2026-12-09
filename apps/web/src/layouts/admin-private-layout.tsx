@@ -165,14 +165,21 @@ function AdminPrivateLayout() {
       <div className={cn('flex items-center mb-12', isCollapsed ? 'justify-center' : 'justify-between')}>
         <div
           className={cn(
-            'flex items-center gap-3 overflow-hidden transition-all duration-300',
+            'flex items-center overflow-hidden transition-all duration-300',
             isCollapsed ? 'w-0' : 'w-auto',
           )}
         >
-          <Logo size={32} />
-          <span className="text-label text-foreground tracking-tight text-sm whitespace-nowrap">
-            Memorinhas System
-          </span>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            title="Ver site"
+            className="flex items-center gap-3"
+          >
+            <Logo size={32} />
+            <span className="text-label text-foreground tracking-tight text-sm whitespace-nowrap">
+              Memorinhas Admin
+            </span>
+          </button>
         </div>
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
@@ -250,7 +257,7 @@ function AdminPrivateLayout() {
       <div className="md:hidden bg-background border-b border-border p-4 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <Logo size={32} />
-          <span className="text-label text-foreground">Admin</span>
+          <span className="text-label text-foreground">Memorinhas Admin</span>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle scope="panel" />

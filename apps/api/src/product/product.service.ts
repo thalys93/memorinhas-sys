@@ -169,17 +169,30 @@ export class ProductService {
 
     const pricingMode = this.resolvePricingMode(createProductDto);
     const normalizedRanges = this.normalizeQuantityRanges(quantityRanges);
+    const normalizedTiers = this.normalizePriceTiers(priceTiers);
 
     if (pricingMode === ProductPricingMode.Ranges && !normalizedRanges.length) {
       throw new BadRequestException('api.product.quantity_range.required');
     }
 
+    const hasUnitPrice =
+      productData.value !== null && productData.value !== undefined;
+
+    if (!hasUnitPrice && pricingMode !== ProductPricingMode.Packages) {
+      throw new BadRequestException('api.product.value.required');
+    }
+
+    if (!hasUnitPrice && !normalizedTiers.length) {
+      throw new BadRequestException('api.product.price_tier.required');
+    }
+
     const product = this.productRepository.create({
       ...productData,
+      value: productData.value ?? null,
       pricingMode,
       unitsPerItem: createProductDto.unitsPerItem ?? null,
       attributes: await this.normalizeAttributes(attributes),
-      priceTiers: this.normalizePriceTiers(priceTiers).map((tier) =>
+      priceTiers: normalizedTiers.map((tier) =>
         this.priceTierRepository.create(tier),
       ),
       quantityRanges: normalizedRanges.map((range) =>
@@ -259,6 +272,20 @@ export class ProductService {
       !(product.quantityRanges ?? []).length
     ) {
       throw new BadRequestException('api.product.quantity_range.required');
+    }
+
+    const hasUnitPrice = product.value !== null && product.value !== undefined;
+
+    if (!hasUnitPrice && product.pricingMode !== ProductPricingMode.Packages) {
+      throw new BadRequestException('api.product.value.required');
+    }
+
+    if (
+      !hasUnitPrice &&
+      product.pricingMode === ProductPricingMode.Packages &&
+      !(product.priceTiers ?? []).length
+    ) {
+      throw new BadRequestException('api.product.price_tier.required');
     }
 
     await this.productRepository.save(product);
@@ -665,9 +692,18 @@ export class ProductService {
 
     try {
       const productImageUrl = this.resolvePublicImageUrl(product.product_imgs[0]);
+      const ogPrice =
+        product.value !== null && product.value !== undefined
+          ? Number(product.value)
+          : product.priceTiers?.length
+            ? Math.min(
+                ...product.priceTiers.map((tier) => Number(tier.totalPrice)),
+              )
+            : undefined;
+
       const ogImageUrl = await this.ogImageService.generate({
         title: product.name,
-        price: Number(product.value),
+        price: ogPrice,
         productImageUrl,
         storeName,
         ctaText: 'Saiba Mais',

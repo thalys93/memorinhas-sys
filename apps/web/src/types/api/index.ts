@@ -93,7 +93,8 @@ export type ProductPricingMode = 'unit' | 'packages' | 'ranges';
 export interface Product {
   id: string;
   name: string;
-  value: number;
+  /** Preço da unidade avulsa. `null` = vendido somente em pacotes promocionais. */
+  value: number | null;
   productType: ProductTypeEntity;
   product_imgs: string[];
   freight: boolean;
@@ -209,7 +210,7 @@ export interface UpdateStorePayload {
 
 export interface CreateProductPayload {
   name: string;
-  value: number;
+  value?: number | null;
   productTypeId: string;
   product_imgs?: string[];
   freight?: boolean;
@@ -224,7 +225,7 @@ export interface CreateProductPayload {
 
 export interface UpdateProductPayload {
   name?: string;
-  value?: number;
+  value?: number | null;
   productTypeId?: string;
   product_imgs?: string[];
   freight?: boolean;

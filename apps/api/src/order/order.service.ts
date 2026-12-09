@@ -110,7 +110,7 @@ export class OrderService {
         const rangePricing = computeRangePricing({
           quantity: item.quantity,
           unitsPerItem: product.unitsPerItem,
-          baseUnitValue: product.value,
+          baseUnitValue: product.value ?? 0,
           quantityRanges: product.quantityRanges,
           discountPercent,
         });
@@ -127,8 +127,15 @@ export class OrderService {
           originalLineTotal: rangePricing.rawTotal,
         };
       } else {
+        const hasUnitPrice =
+          product.value !== null && product.value !== undefined;
+
+        if (!hasUnitPrice && !item.priceTierId) {
+          throw new BadRequestException('api.product.price_tier.required');
+        }
+
         const resolved = resolveProductPackage(
-          product.value,
+          product.value ?? 0,
           product.priceTiers,
           item.priceTierId,
         );
@@ -139,11 +146,15 @@ export class OrderService {
 
         const pricing = computePackagePricing({
           quantity: item.quantity,
-          baseUnitValue: product.value,
+          baseUnitValue: product.value ?? 0,
           packageQuantity: resolved.packageQuantity,
           packageTotalPrice: resolved.totalPrice,
           discountPercent,
         });
+
+        if (!hasUnitPrice && pricing.looseQuantity > 0) {
+          throw new BadRequestException('api.product.price_tier.invalid');
+        }
 
         linePricing = {
           packageQuantity: resolved.packageQuantity,

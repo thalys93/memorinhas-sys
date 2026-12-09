@@ -188,16 +188,59 @@ export type PricedCartItem = {
   packageLabel?: string | null
 }
 
+export type QuickAddPricing = {
+  value: number
+  originalValue?: number
+  quantity: number
+  priceTierId: string | null
+  packageQuantity: number
+  packageLabel: string | null
+  pricing: CartPricing
+}
+
 /**
  * Preço de 1 item para o "adicionar direto" do catálogo/landing.
  * Usa a faixa de quantidade quando o produto é precificado por faixas.
+ * Produto sem unidade avulsa (`value` nulo) adiciona o pacote mais barato.
  */
-export function quickAddPricing(product: Product) {
+export function quickAddPricing(product: Product): QuickAddPricing {
+  const unitsPerItem = Math.max(1, Number(product.unitsPerItem) || 1)
+  const tiers = sortPriceTiers(product.priceTiers)
+  const packagesOnly = product.value == null && tiers.length > 0
+
+  if (packagesOnly) {
+    const tier = tiers.reduce((cheapest, item) =>
+      Number(item.totalPrice) < Number(cheapest.totalPrice) ? item : cheapest,
+    )
+    const tierQuantity = Number(tier.quantity)
+    const rawTotal = Number(tier.totalPrice)
+    const discountPercent = product.offer
+      ? Number(product.offer.discountPercent)
+      : null
+    const total = applyDiscountPercent(rawTotal, discountPercent)
+
+    return {
+      value: tierQuantity ? total / tierQuantity : total,
+      originalValue: product.offer ? rawTotal / tierQuantity : undefined,
+      quantity: tierQuantity,
+      priceTierId: tier.id ?? null,
+      packageQuantity: tierQuantity,
+      packageLabel: packageLabel(tier),
+      pricing: {
+        baseUnitPrice: 0,
+        packageQuantity: tierQuantity,
+        packageTotalPrice: rawTotal,
+        unitsPerItem,
+        quantityRanges: null,
+        discountPercent,
+      },
+    }
+  }
+
   const baseUnitPrice = Number(product.value)
   const discountPercent = product.offer
     ? Number(product.offer.discountPercent)
     : null
-  const unitsPerItem = Math.max(1, Number(product.unitsPerItem) || 1)
   const ranges = sortQuantityRanges(product.quantityRanges)
   const useRanges = product.pricingMode === 'ranges' && ranges.length > 0
 
@@ -216,6 +259,10 @@ export function quickAddPricing(product: Product) {
         rangePricing.rawTotal > rangePricing.total
           ? rangePricing.rawTotal
           : undefined,
+      quantity: 1,
+      priceTierId: null,
+      packageQuantity: 1,
+      packageLabel: null,
       pricing: {
         baseUnitPrice,
         packageQuantity: null,
@@ -223,13 +270,17 @@ export function quickAddPricing(product: Product) {
         unitsPerItem,
         quantityRanges: ranges,
         discountPercent,
-      } satisfies CartPricing,
+      },
     }
   }
 
   return {
     value: product.discountedValue ?? baseUnitPrice,
     originalValue: product.offer ? baseUnitPrice : undefined,
+    quantity: 1,
+    priceTierId: null,
+    packageQuantity: 1,
+    packageLabel: null,
     pricing: {
       baseUnitPrice,
       packageQuantity: null,
@@ -237,7 +288,7 @@ export function quickAddPricing(product: Product) {
       unitsPerItem,
       quantityRanges: null,
       discountPercent,
-    } satisfies CartPricing,
+    },
   }
 }
 
