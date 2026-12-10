@@ -11,7 +11,8 @@
     "build:api": "npm run build -w api",
     "build:web": "npm run build -w web",
     "build": "concurrently --kill-others-on-fail \"npm run build:api\" \"npm run build:web\"",
-    "infra": "npm run infra:up -w api"
+    "infra": "npm run infra:up -w api",
+    "deploy:web": "npm run deploy -w web"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
