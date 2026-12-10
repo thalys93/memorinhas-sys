@@ -2,7 +2,7 @@
 
 API NestJS do Memorinhas: autenticação JWT, lojas, produtos, pedidos, frete, e-mail e upload via Cloudinary.
 
-Produção: https://memorinhas-api.thalysdev.com
+Produção: https://api.memorinhas.com
 
 ## Pré-requisitos
 
@@ -38,9 +38,9 @@ npm run start:dev
 
 A API pública usa o `server-tunnel` do homelab (`n8n/cloudflare/config.yml`):
 
-- Hostname: `memorinhas-api.thalysdev.com` → `http://localhost:3001`
-- DNS: `cloudflared tunnel route dns -f server-tunnel memorinhas-api.thalysdev.com`
-- Depois reinicie: `docker compose -f ../n8n/docker-compose.yml up -d cloudflared`
+- Hostname: `api.memorinhas.com` → `http://localhost:3001`
+- DNS: a zona `memorinhas.com` fica em outra conta Cloudflare — crie um CNAME `api` → `9390a879-610b-48cb-a3b8-6932dde5eafe.cfargotunnel.com` (proxied) no DNS da zona
+- Depois reinicie: `docker compose -f ../n8n/docker-compose.yml restart cloudflared`
 
 Não há container de tunnel neste compose — o `homelab-cloudflared` já faz o proxy.
 
@@ -99,7 +99,7 @@ Copie `.env.example` para `.env`. Principais:
 | `PORT` | Porta da API | `3001` |
 | `API_VERSION` | Prefixo da API | `v0` |
 | `FRONTEND_URL` | Origin do frontend | `http://localhost:3000` |
-| `APP_PUBLIC_URL` | URL pública da API | `https://memorinhas-api.thalysdev.com` |
+| `APP_PUBLIC_URL` | URL pública da API | `https://api.memorinhas.com` |
 | `APP_NAME` | Nome da aplicação | `Memorinhas` |
 | `STORE_BRAND_URL` | Identificador da loja | `memorinhas` |
 | `FEATURE_SEEDING` | Seed automático no boot | `true` |
@@ -127,7 +127,7 @@ VITE_API_URL=http://localhost:3001
 VITE_API_VERSION=v0
 ```
 
-Em produção (Firebase): `VITE_API_URL=https://memorinhas-api.thalysdev.com`
+Em produção (Firebase): `VITE_API_URL=https://api.memorinhas.com`
 
 ## Licença
 
