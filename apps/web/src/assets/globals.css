@@ -598,6 +598,25 @@
   background: color-mix(in srgb, var(--primary) 45%, transparent);
 }
 
+.prose-product h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--foreground);
+  margin: 1em 0 0.5em;
+}
+
+.prose-product h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--foreground);
+  margin: 0.875em 0 0.375em;
+}
+
+.prose-product h2:first-child,
+.prose-product h3:first-child {
+  margin-top: 0;
+}
+
 .prose-product p {
   margin-bottom: 0.75em;
 }

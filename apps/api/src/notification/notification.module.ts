@@ -1,0 +1,14 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Notification } from './entities/notification.entity';
+import { NotificationRead } from './entities/notification-read.entity';
+import { NotificationController } from './notification.controller';
+import { NotificationService } from './notification.service';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Notification, NotificationRead])],
+  controllers: [NotificationController],
+  providers: [NotificationService],
+  exports: [NotificationService, TypeOrmModule],
+})
+export class NotificationModule {}

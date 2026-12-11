@@ -8,10 +8,12 @@ import { roleService } from '@/services/role.service';
 import { authService } from '@/services/auth.service';
 import { orderService } from '@/services/order.service';
 import { offerService } from '@/services/offer.service';
+import { notificationService } from '@/services/notification.service';
 import { useAuthStore } from '@/store/use-auth-store';
 import { env } from '@/constants/env';
 import type {
   AssignKeepersPayload,
+  CreateNotificationPayload,
   CreateOfferPayload,
   CreateOrderPayload,
   CreateProductAttributeFieldPayload,
@@ -21,6 +23,7 @@ import type {
   CreateUserPayload,
   NotifyOrderPayload,
   PublicProductFilters,
+  UpdateNotificationPayload,
   UpdateOfferPayload,
   UpdateOrderStatusPayload,
   UpdateProductAttributeFieldPayload,
@@ -53,6 +56,9 @@ export const queryKeys = {
   order: (id: string) => ['orders', 'detail', id] as const,
   offers: (page?: number) => ['offers', page] as const,
   offer: (id: string) => ['offers', 'detail', id] as const,
+  notifications: (page?: number) => ['notifications', page] as const,
+  notification: (id: string) => ['notifications', 'detail', id] as const,
+  notificationsFeed: ['notifications', 'feed'] as const,
 };
 
 export function usePublicStore(brandUrl = env.storeBrandUrl) {
@@ -471,6 +477,82 @@ export function useNotifyOrderEmail() {
       id: string;
       payload?: NotifyOrderPayload;
     }) => orderService.notifyEmail(id, payload),
+  });
+}
+
+export function useNotifications(page = 1) {
+  return useQuery({
+    queryKey: queryKeys.notifications(page),
+    queryFn: () => notificationService.list(page),
+  });
+}
+
+export function useNotification(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.notification(id),
+    queryFn: () => notificationService.get(id),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useNotificationsFeed(options?: { refetchInterval?: number }) {
+  return useQuery({
+    queryKey: queryKeys.notificationsFeed,
+    queryFn: () => notificationService.feed(),
+    refetchInterval: options?.refetchInterval,
+  });
+}
+
+function invalidateNotificationCaches(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['notifications'] });
+}
+
+export function useCreateNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateNotificationPayload) =>
+      notificationService.create(payload),
+    onSuccess: () => invalidateNotificationCaches(qc),
+  });
+}
+
+export function useUpdateNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: UpdateNotificationPayload;
+    }) => notificationService.update(id, payload),
+    onSuccess: () => invalidateNotificationCaches(qc),
+  });
+}
+
+export function useDeleteNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => notificationService.remove(id),
+    onSuccess: () => invalidateNotificationCaches(qc),
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => notificationService.markRead(id),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: queryKeys.notificationsFeed }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => notificationService.markAllRead(),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: queryKeys.notificationsFeed }),
   });
 }
 

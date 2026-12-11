@@ -379,3 +379,29 @@ export interface NotifyOrderPayload {
 
 export const DEFAULT_PAYMENT_METHODS = ['Pix', 'Dinheiro', 'Cartão'];
 
+
+export interface NotificationEntity {
+  id: string;
+  title: string;
+  body: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationFeedItem extends NotificationEntity {
+  read: boolean;
+}
+
+export interface NotificationFeedResponse {
+  items: NotificationFeedItem[];
+  unreadCount: number;
+}
+
+export interface CreateNotificationPayload {
+  title: string;
+  body: string;
+  active?: boolean;
+}
+
+export type UpdateNotificationPayload = Partial<CreateNotificationPayload>;

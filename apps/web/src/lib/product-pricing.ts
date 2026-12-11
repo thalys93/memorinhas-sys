@@ -191,6 +191,9 @@ export type PricedCartItem = {
 export type QuickAddPricing = {
   value: number
   originalValue?: number
+  /** Preço de exibição no card (total do primeiro pacote, se houver). */
+  displayValue?: number
+  displayOriginalValue?: number
   quantity: number
   priceTierId: string | null
   packageQuantity: number
@@ -209,9 +212,7 @@ export function quickAddPricing(product: Product): QuickAddPricing {
   const packagesOnly = product.value == null && tiers.length > 0
 
   if (packagesOnly) {
-    const tier = tiers.reduce((cheapest, item) =>
-      Number(item.totalPrice) < Number(cheapest.totalPrice) ? item : cheapest,
-    )
+    const tier = tiers[0]
     const tierQuantity = Number(tier.quantity)
     const rawTotal = Number(tier.totalPrice)
     const discountPercent = product.offer
@@ -222,6 +223,8 @@ export function quickAddPricing(product: Product): QuickAddPricing {
     return {
       value: tierQuantity ? total / tierQuantity : total,
       originalValue: product.offer ? rawTotal / tierQuantity : undefined,
+      displayValue: total,
+      displayOriginalValue: product.offer ? rawTotal : undefined,
       quantity: tierQuantity,
       priceTierId: tier.id ?? null,
       packageQuantity: tierQuantity,

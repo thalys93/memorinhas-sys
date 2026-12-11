@@ -11,6 +11,7 @@ import {
   Truck,
   Store,
   ShoppingBag,
+  Bell,
 } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import { UserAvatar } from '@/components/user-avatar'
@@ -20,7 +21,7 @@ import { cn } from '@/lib/utils'
 import { enableShopkeeperSitePreview } from '@/lib/shopkeeper-preview'
 import { NavItem } from './NavItem'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useOrdersSummary } from '@/hooks/queries'
+import { useOrdersSummary, useNotificationsFeed } from '@/hooks/queries'
 
 interface ShopkeeperSidebarProps {
   profile: { name: string; email: string; avatar?: string | null }
@@ -43,6 +44,8 @@ export const ShopkeeperSidebar = ({
   const activeTab = segment.split('/')[0] || 'dashboard'
   const { data: summary } = useOrdersSummary({ refetchInterval: 20000 })
   const pendingCount = summary?.pendingCount ?? 0
+  const { data: notifFeed } = useNotificationsFeed({ refetchInterval: 60000 })
+  const unreadNotifications = notifFeed?.unreadCount ?? 0
 
   const navItems = [
     { id: 'dashboard', label: 'Visão Geral', icon: <LayoutDashboard size={20} /> },
@@ -56,6 +59,12 @@ export const ShopkeeperSidebar = ({
     { id: 'ofertas', label: 'Ofertas', icon: <BadgePercent size={20} /> },
     { id: 'entrega', label: 'Região & Frete', icon: <Truck size={20} /> },
     { id: 'loja', label: 'Loja', icon: <Store size={20} /> },
+    {
+      id: 'novidades',
+      label: 'Novidades',
+      icon: <Bell size={20} />,
+      badge: unreadNotifications || undefined,
+    },
   ] as const
 
   const goToProfile = () => {

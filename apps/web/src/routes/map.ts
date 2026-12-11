@@ -32,6 +32,9 @@ import { UsersPage } from '@/subdomains/admin/pages/Users/UsersPage';
 import { RolesPage } from '@/subdomains/admin/pages/Roles/RolesPage';
 import { ProductTypesPage } from '@/subdomains/admin/pages/ProductTypes/ProductTypesPage';
 import { ProductAttributeFieldsPage } from '@/subdomains/admin/pages/ProductAttributeFields/ProductAttributeFieldsPage';
+import { NotificationsPage as AdminNotificationsPage } from '@/subdomains/admin/pages/Notifications/NotificationsPage';
+import { NotificationFormPage as AdminNotificationFormPage } from '@/subdomains/admin/pages/Notifications/NotificationFormPage';
+import { NotificationsPage as ShopkeeperNotificationsPage } from '@/subdomains/shopkeeper/pages/Notifications/NotificationsPage';
 import { NotFoundPage } from '@/pages/not-found';
 import type { RoutesGroup } from '@/types/routes.types';
 
@@ -66,6 +69,7 @@ export const ShopkeeperRoutes: RoutesGroup = {
     { path: 'entrega', element: ShippingPage },
     { path: 'loja', element: StorePage },
     { path: 'perfil', element: ProfilePage },
+    { path: 'novidades', element: ShopkeeperNotificationsPage },
   ],
   privateMiddleware: ShopkeeperPrivateLayout,
 };
@@ -85,6 +89,9 @@ export const AdminRoutes: RoutesGroup = {
     { path: 'papeis', element: RolesPage },
     { path: 'tipos-produto', element: ProductTypesPage },
     { path: 'campos-produto', element: ProductAttributeFieldsPage },
+    { path: 'notificacoes', element: AdminNotificationsPage },
+    { path: 'notificacoes/nova', element: AdminNotificationFormPage },
+    { path: 'notificacoes/:id', element: AdminNotificationFormPage },
   ],
   privateMiddleware: AdminPrivateLayout,
 };

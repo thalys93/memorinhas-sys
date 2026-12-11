@@ -358,9 +358,7 @@ export function ProductDetailPage() {
     ? totalPrice / purchaseQuantity
     : 0
   const rangeUnitPrice = rangeComputed?.unitPrice ?? 0
-  const purchaseUnits =
-    rangeComputed?.totalUnits ??
-    (selectedTier ? purchaseQuantity * packageQuantity : purchaseQuantity)
+  const purchaseUnits = rangeComputed?.totalUnits ?? purchaseQuantity
   const currentRange = isRangePricing
     ? (quantityRanges.find((range) => {
         const min = Number(range.minQuantity)

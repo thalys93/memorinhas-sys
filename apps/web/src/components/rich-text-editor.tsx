@@ -1,7 +1,7 @@
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
-import { Bold, Italic, Link as LinkIcon, List, ListOrdered } from 'lucide-react'
+import { Bold, Heading2, Heading3, Italic, Link as LinkIcon, List, ListOrdered } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -57,7 +57,7 @@ export function RichTextEditor({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({
-        heading: false,
+        heading: { levels: [2, 3] },
         codeBlock: false,
         blockquote: false,
         horizontalRule: false,
@@ -84,7 +84,7 @@ export function RichTextEditor({
 
   useEffect(() => {
     if (!editor) return
-    editor.setEditable(!disabled)
+    editor.setEditable(!disabled, false)
   }, [editor, disabled])
 
   useEffect(() => {
@@ -130,6 +130,22 @@ export function RichTextEditor({
           onClick={() => editor?.chain().focus().toggleItalic().run()}
         >
           <Italic size={15} />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Título grande"
+          disabled={disabled}
+          active={editor?.isActive('heading', { level: 2 })}
+          onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+        >
+          <Heading2 size={15} />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Título pequeno"
+          disabled={disabled}
+          active={editor?.isActive('heading', { level: 3 })}
+          onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
+        >
+          <Heading3 size={15} />
         </ToolbarButton>
         <ToolbarButton
           label="Lista"

@@ -86,13 +86,27 @@ export const useCartStore = create<CartState>()(
           items: s.items.map((i) => {
             if (i.id !== id) return i;
 
-            const packageMin =
-              i.pricing?.packageQuantity &&
-              i.pricing.packageQuantity > 1
+            const packageSize =
+              i.pricing?.packageQuantity && i.pricing.packageQuantity > 1
                 ? i.pricing.packageQuantity
-                : 1;
+                : null;
 
-            return { ...i, quantity: Math.max(packageMin, quantity) };
+            // Sem preço avulso (baseUnitPrice = 0), a quantidade precisa
+            // fechar pacotes inteiros — unidade solta custaria R$ 0.
+            const packagesOnly =
+              packageSize != null &&
+              !(Number(i.pricing?.baseUnitPrice) > 0);
+
+            const min = packageSize ?? 1;
+            let next = Math.max(min, quantity);
+            if (packagesOnly && packageSize) {
+              next = Math.max(
+                packageSize,
+                Math.round(next / packageSize) * packageSize,
+              );
+            }
+
+            return { ...i, quantity: next };
           }),
         }));
       },
@@ -103,7 +117,18 @@ export const useCartStore = create<CartState>()(
           ),
         })),
       clear: () => set({ items: [] }),
-      itemCount: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
+      itemCount: () =>
+        get().items.reduce((sum, i) => {
+          const pack =
+            i.pricing?.packageQuantity && i.pricing.packageQuantity > 1
+              ? i.pricing.packageQuantity
+              : 0;
+          // Pacote conta como 1 item; unidades avulsas contam individualmente.
+          return (
+            sum +
+            (pack ? Math.floor(i.quantity / pack) + (i.quantity % pack) : i.quantity)
+          );
+        }, 0),
       subtotal: () =>
         get().items.reduce((sum, i) => sum + cartLineTotal(i), 0),
     }),

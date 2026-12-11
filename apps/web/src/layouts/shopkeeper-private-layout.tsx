@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Menu } from 'lucide-react';
+import { Bell, Menu } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -10,7 +10,7 @@ import { useAuthStore } from '@/store/use-auth-store';
 import { SHOPKEEPER_ROLES } from '@/types/roles';
 import { ShopkeeperSidebar } from '@/subdomains/shopkeeper/components/ShopkeeperSidebar';
 import { NewOrderWatcher } from '@/subdomains/shopkeeper/components/NewOrderWatcher';
-import { useMe } from '@/hooks/queries';
+import { useMe, useNotificationsFeed } from '@/hooks/queries';
 import { resolveRoleNames, hasAnyRole } from '@/lib/auth-utils';
 import { resolveStorageUrl } from '@/lib/storage-upload';
 
@@ -21,6 +21,8 @@ function ShopkeeperPrivateLayout() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const { data: me } = useMe();
+  const { data: notifFeed } = useNotificationsFeed({ refetchInterval: 60000 });
+  const unreadNotifications = notifFeed?.unreadCount ?? 0;
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -58,6 +60,20 @@ function ShopkeeperPrivateLayout() {
           <span className="text-label text-foreground">Memorinhas Lojista</span>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            title="Novidades"
+            onClick={() => navigate('/lojista/novidades')}
+            className="relative"
+          >
+            <Bell size={20} />
+            {unreadNotifications > 0 ? (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                {unreadNotifications > 9 ? '9+' : unreadNotifications}
+              </span>
+            ) : null}
+          </Button>
           <ThemeToggle scope="panel" />
           <Button variant="outline" size="icon" onClick={() => setIsMobileMenuOpen(true)}>
             <Menu size={20} />

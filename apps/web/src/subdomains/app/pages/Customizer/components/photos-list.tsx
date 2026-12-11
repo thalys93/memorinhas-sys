@@ -22,7 +22,7 @@ function PhotosList({ photos, setPhotos, removePhoto, kitSize, lastPhotoCount }:
       <p className="text-muted-foreground text-body">Sua prévia aparecerá aqui.</p>
     </div>
   ) : (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-x-10 md:gap-y-14">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-x-10 md:gap-y-14 max-h-[70vh] overflow-y-auto overscroll-contain pr-2">
       {photos.map((src, idx) => {
         const rot = getRotation(idx);
         const isNew = idx >= lastPhotoCount;

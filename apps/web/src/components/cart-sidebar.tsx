@@ -239,10 +239,17 @@ export function CartSidebar() {
                 const unitValue = item.quantity
                   ? lineTotal / item.quantity
                   : 0
-                const minQuantity =
+                const packageSize =
                   item.pricing?.packageQuantity &&
                   item.pricing.packageQuantity > 1
                     ? item.pricing.packageQuantity
+                    : 1
+                const minQuantity = packageSize
+                // Sem preço avulso, só é possível comprar pacotes inteiros.
+                const qtyStep =
+                  packageSize > 1 &&
+                  !(Number(item.pricing?.baseUnitPrice) > 0)
+                    ? packageSize
                     : 1
                 const imageSrc = resolveStorageUrl(
                   item.customization?.imageUrls?.[0] || item.imageUrl,
@@ -313,7 +320,9 @@ export function CartSidebar() {
                           size="icon"
                           className="h-7 w-7"
                           disabled={item.quantity <= minQuantity}
-                          onClick={() => setQuantity(item.id, item.quantity - 1)}
+                          onClick={() =>
+                            setQuantity(item.id, item.quantity - qtyStep)
+                          }
                         >
                           <Minus size={12} />
                         </Button>
@@ -322,7 +331,9 @@ export function CartSidebar() {
                           variant="outline"
                           size="icon"
                           className="h-7 w-7"
-                          onClick={() => setQuantity(item.id, item.quantity + 1)}
+                          onClick={() =>
+                            setQuantity(item.id, item.quantity + qtyStep)
+                          }
                         >
                           <Plus size={12} />
                         </Button>

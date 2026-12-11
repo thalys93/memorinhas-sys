@@ -395,8 +395,11 @@ export function ProductsCatalogPage() {
                       key={product.id}
                       name={product.name}
                       typeName={product.productType?.name ?? ''}
-                      price={cardPricing.value}
-                      originalPrice={cardPricing.originalValue}
+                      price={cardPricing.displayValue ?? cardPricing.value}
+                      originalPrice={
+                        cardPricing.displayOriginalValue ??
+                        cardPricing.originalValue
+                      }
                       offerName={product.offer?.name}
                       discountPercent={product.offer?.discountPercent}
                       imageUrl={resolveStorageUrl(product.product_imgs?.[0])}

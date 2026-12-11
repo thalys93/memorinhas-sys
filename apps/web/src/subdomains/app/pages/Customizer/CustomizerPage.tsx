@@ -41,18 +41,16 @@ const CustomizerPage = () => {
     (p: Product) => p.id === (productId || cartItem?.productId),
   );
 
-  // 1 foto por unidade comprada (pacote ou kit define quantas unidades há em 1 item).
-  const itemUnitsPerItem = Math.max(
+  // 1 foto por unidade comprada. Em produtos com faixas de preço, `quantity`
+  // conta itens (1 item = `unitsPerItem` unidades); nos demais modos,
+  // `quantity` já é o total de unidades.
+  const unitsPerItem = Math.max(
     1,
     Number(cartItem?.pricing?.unitsPerItem) || 1,
   );
-  const packageUnits = cartItem?.pricing?.quantityRanges?.length
-    ? itemUnitsPerItem
-    : Math.max(1, Number(cartItem?.pricing?.packageQuantity) || 1);
-  const kitSize = Math.max(
-    1,
-    (Number(cartItem?.quantity) || 1) * packageUnits,
-  );
+  const kitSize = cartItem?.pricing?.quantityRanges?.length
+    ? Math.max(1, (Number(cartItem?.quantity) || 1) * unitsPerItem)
+    : Math.max(1, Number(cartItem?.quantity) || 1);
 
   const [photos, setPhotos] = useState<string[]>(
     cartItem?.customization?.imageUrls ?? [],
