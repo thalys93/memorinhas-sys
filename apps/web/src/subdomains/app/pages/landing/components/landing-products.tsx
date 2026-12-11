@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '@/components/product-card';
 import { usePublicProducts } from '@/hooks/queries';
@@ -11,8 +12,16 @@ interface ProductsProps {
 }
 
 export const LandingProducts = ({ store }: ProductsProps) => {
-  const { data } = usePublicProducts({ page: 1, limit: 4 });
-  const products = data?.items ?? [];
+  const { data } = usePublicProducts({ page: 1, limit: 50 });
+  const products = useMemo(() => {
+    const all = data?.items ?? [];
+    const shuffled = [...all];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, 4);
+  }, [data?.items]);
   const regions = store.settings?.shipping?.regions ?? '';
   const addItem = useCartStore((s) => s.addItem);
   const setStoreId = useCartStore((s) => s.setStoreId);
