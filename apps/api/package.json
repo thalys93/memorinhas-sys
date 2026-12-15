@@ -24,6 +24,7 @@
     "mig:create": "node -e \"const {execSync}=require('child_process');const n=process.argv[1];if(!n){console.error('Error: migration name is required. Usage: npm run mig:create -- <name>');process.exit(1)}execSync('npm run typeorm -- migration:create ./src/database/migrations/'+n,{stdio:'inherit'})\"",
     "mig:run": "npm run typeorm -- migration:run",
     "mig:run:prod": "node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
+    "mig:run:docker": "docker compose exec api npm run mig:run:prod",
     "mig:revert": "npm run typeorm -- migration:revert",
     "db:drop": "node -r ts-node/register -r tsconfig-paths/register ./src/database/drop-public-schema.ts",
     "db:reset": "npm run db:drop && npm run mig:run",
