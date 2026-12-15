@@ -42,3 +42,6 @@ Desktop.ini
 .temp/
 .tmp/
 .cache/
+
+# Backups locais
+backups/

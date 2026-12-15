@@ -1,43 +1,6 @@
 name: memorinhas
 
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: db
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-      POSTGRES_DB: ${DB_NAME:-memorinhas_db}      
-    ports:
-      - "${DB_HOST_PORT:-5433}:5432"
-    volumes:
-      - memorinhas_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}",
-        ]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  floci:
-    image: floci/floci
-    container_name: floci
-    ports:
-      - "${FLOCI_HOST_PORT:-4567}:4566"
-    volumes:
-      - memorinhas_floci_data:/app/data
-      - /var/run/docker.sock:/var/run/docker.sock
-    environment:
-      FLOCI_RUN_AS_ROOT: 'true'
-      FLOCI_STORAGE_MODE: hybrid
-      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
-    restart: unless-stopped
-
   api:
     build:
       context: ../../
@@ -46,7 +9,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DB_HOST: db
+      DB_HOST: homelab-postgres
       DB_PORT: 5432
       NODE_ENV: production
       API_PORT: ${API_PORT:-3001}
@@ -54,11 +17,9 @@ services:
       AWS_ENDPOINT_URL: http://floci:4566
     ports:
       - "127.0.0.1:${API_HOST_PORT:-3001}:${API_PORT:-3001}"
-    depends_on:
-      db:
-        condition: service_healthy
-      floci:
-        condition: service_started
+    networks:
+      - default
+      - homelab_net
     healthcheck:
       test:
         [
@@ -70,6 +31,7 @@ services:
       retries: 3
       start_period: 20s
 
-volumes:
-  memorinhas_pgdata:
-  memorinhas_floci_data:
+networks:
+  homelab_net:
+    name: homelab_net
+    external: true
