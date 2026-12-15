@@ -305,7 +305,12 @@ export interface PublicProductFilters {
   freight?: boolean;
 }
 
-export type OrderStatus = 'pending' | 'shipped' | 'completed' | 'cancelled';
+export type OrderStatus =
+  | 'pending'
+  | 'in_production'
+  | 'shipped'
+  | 'completed'
+  | 'cancelled';
 export type FreightType = 'local' | 'standard' | 'free' | 'quote';
 export type FulfillmentMode = 'delivery' | 'pickup';
 
@@ -348,6 +353,7 @@ export interface Order {
 
 export interface OrderSummary {
   pendingCount: number;
+  inProductionCount: number;
   completedCount: number;
   cancelledCount: number;
   revenue: number;
@@ -405,3 +411,94 @@ export interface CreateNotificationPayload {
 }
 
 export type UpdateNotificationPayload = Partial<CreateNotificationPayload>;
+
+export type EmailLogStatus = 'sent' | 'fallback' | 'failed' | 'skipped';
+
+export interface EmailTemplateVariable {
+  key: string;
+  label: string;
+  example: string;
+}
+
+export interface EmailTemplateSummary {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  subject: string;
+  active: boolean;
+  variables: EmailTemplateVariable[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailTemplate extends EmailTemplateSummary {
+  body: string;
+}
+
+export interface UpdateEmailTemplatePayload {
+  name?: string;
+  description?: string;
+  subject?: string;
+  body?: string;
+  active?: boolean;
+}
+
+export interface EmailTemplatePreview {
+  subject: string;
+  html: string;
+}
+
+export interface EmailTemplatePreviewPayload {
+  vars?: Record<string, string>;
+  subject?: string;
+  body?: string;
+}
+
+export interface SendTestEmailPayload {
+  to: string;
+  vars?: Record<string, string>;
+}
+
+export interface SendTestEmailResponse {
+  skipped: boolean;
+  subject: string;
+  status: EmailLogStatus;
+  previewUrl: string | null;
+}
+
+export interface EmailLog {
+  id: string;
+  recipient: string;
+  subject: string;
+  templateKey: string | null;
+  status: EmailLogStatus;
+  driver: string;
+  error: string | null;
+  previewUrl: string | null;
+  orderId: string | null;
+  isTest: boolean;
+  createdAt: string;
+}
+
+export interface EmailLogDetail extends EmailLog {
+  html: string | null;
+}
+
+export interface EmailLogsSummary {
+  total: number;
+  last24h: number;
+  sent: number;
+  fallback: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface EmailLogFilters {
+  page?: number;
+  limit?: number;
+  status?: EmailLogStatus | '';
+  templateKey?: string;
+  search?: string;
+}
+

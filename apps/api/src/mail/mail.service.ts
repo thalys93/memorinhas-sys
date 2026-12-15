@@ -1,11 +1,33 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import * as nodemailer from 'nodemailer';
-import * as fs from 'fs';
-import * as path from 'path';
 import { appConfig } from 'src/config/app.config';
 import { FulfillmentMode } from 'src/enums/FulfillmentMode';
+import { EmailLog, EmailLogStatus } from './entities/email-log.entity';
+import { EmailTemplate } from './entities/email-template.entity';
+import {
+  findEmailTemplateDefinition,
+  type EmailTemplateDefinition,
+} from './email-templates.catalog';
+import { readMailTemplate } from './mail-template-file';
 
 type TemplateVars = Record<string, string | number>;
+
+type MailMeta = {
+  templateKey?: string;
+  orderId?: string;
+  isTest?: boolean;
+  /** Versão segura do HTML (com dados sensíveis mascarados) para o histórico. */
+  snapshotHtml?: string;
+};
+
+export type TemplatedMailResult = {
+  skipped: boolean;
+  subject: string;
+  status: EmailLogStatus;
+  previewUrl: string | null;
+};
 
 export type OrderMailItem = {
   name: string;
@@ -32,8 +54,23 @@ export type OrderMailPayload = {
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
+  constructor(
+    @InjectRepository(EmailTemplate)
+    private readonly templateRepository: Repository<EmailTemplate>,
+    @InjectRepository(EmailLog)
+    private readonly logRepository: Repository<EmailLog>,
+  ) {}
+
+  private async findTemplate(key: string) {
+    return this.templateRepository.findOne({ where: { key } });
+  }
+
+  private resolveDriverName(): string {
+    return String(process.env.MAIL_DRIVER || 'smtp').toLowerCase();
+  }
+
   private async getTransporter() {
-    const driver = String(process.env.MAIL_DRIVER || 'smtp').toLowerCase();
+    const driver = this.resolveDriverName();
 
     if (driver === 'ethereal') {
       const testAccount = await nodemailer.createTestAccount();
@@ -75,21 +112,6 @@ export class MailService {
     });
   }
 
-  private resolveTemplatePath(templateName: string): string {
-    const candidates = [
-      path.join(__dirname, 'templates', templateName),
-      path.join(process.cwd(), 'src', 'mail', 'templates', templateName),
-    ];
-
-    for (const candidate of candidates) {
-      if (fs.existsSync(candidate)) {
-        return candidate;
-      }
-    }
-
-    return '';
-  }
-
   private applyVars(raw: string, variables: TemplateVars): string {
     let out = raw.replace(
       /{{#if\s+(\w+)}}([\s\S]*?){{\/?if}}/g,
@@ -101,40 +123,87 @@ export class MailService {
     out = out.replace(/{{\s*(\w+)\s*}}/g, (_, key) =>
       String(variables[key] ?? ''),
     );
+
+    // Variáveis que expandem para tabelas (ex.: itemsHtml) podem acabar
+    // dentro de um <p> depois de editadas no modo visual. Desembrulha para
+    // manter o HTML válido nos clientes de email.
+    out = out.replace(
+      /<p(?:\s[^>]*)?>\s*(<table[\s\S]*?<\/table>)\s*<\/p>/gi,
+      '$1',
+    );
+
     return out;
   }
 
-  private renderTemplate(
-    templateName: string,
-    variables: TemplateVars,
-  ): string {
-    const templatePath = this.resolveTemplatePath(templateName);
+  private renderLayout(body: string, pageTitle: string): string {
+    const layout = readMailTemplate('layout.hbs');
 
-    if (!templatePath) {
-      this.logger.warn(
-        `Template ${templateName} não encontrado, usando fallback inline.`,
-      );
-      return `<!doctype html><html><body>
-                <h2>${appConfig.name}</h2>
-                <p>${String(variables.message ?? variables.code ?? '')}</p>
-            </body></html>`;
+    if (!layout) {
+      return body;
     }
 
-    return this.applyVars(fs.readFileSync(templatePath, 'utf8'), variables);
-  }
-
-  private renderWithLayout(
-    contentTemplate: string,
-    variables: TemplateVars,
-    pageTitle = '',
-  ): string {
-    const body = this.renderTemplate(contentTemplate, variables);
-    return this.renderTemplate('layout.hbs', {
+    return this.applyVars(layout, {
       appName: appConfig.name,
       pageTitle,
       logoUrl: appConfig.logoUrl,
       body,
     });
+  }
+
+  /**
+   * Renderiza um template (DB-first, arquivo .hbs como fallback) já com o layout.
+   * Usado no envio e também no preview do painel de mensageria.
+   */
+  async renderEmail(
+    key: string,
+    variables: TemplateVars = {},
+    overrides: { subject?: string; body?: string } = {},
+  ): Promise<{
+    subject: string;
+    html: string;
+    template: EmailTemplate | null;
+    definition?: EmailTemplateDefinition;
+  }> {
+    const template = await this.findTemplate(key);
+    const definition = findEmailTemplateDefinition(key);
+    const vars: TemplateVars = { appName: appConfig.name, ...variables };
+
+    const fallbackBody = definition ? readMailTemplate(definition.file) : '';
+    const bodyTemplate =
+      overrides.body !== undefined
+        ? overrides.body
+        : template?.body?.trim()
+          ? template.body
+          : fallbackBody;
+    const subjectTemplate =
+      overrides.subject !== undefined
+        ? overrides.subject
+        : template?.subject?.trim() || definition?.subject || appConfig.name;
+
+    const subject = this.applyVars(subjectTemplate, vars);
+    const body = bodyTemplate
+      ? this.applyVars(bodyTemplate, vars)
+      : `<p style="margin:0;font-size:16px;color:#1d1d1f;">${String(
+          vars.message ?? vars.code ?? '',
+        )}</p>`;
+
+    return {
+      subject,
+      html: this.renderLayout(body, subject),
+      template,
+      definition,
+    };
+  }
+
+  private maskSensitive(
+    variables: TemplateVars,
+    sensitiveVars: string[],
+  ): TemplateVars {
+    const masked = { ...variables };
+    for (const key of sensitiveVars) {
+      if (masked[key]) masked[key] = '••••••';
+    }
+    return masked;
   }
 
   private formatMoney(value: number): string {
@@ -173,26 +242,72 @@ export class MailService {
     };
   }
 
-  async sendMail(to: string, subject: string, html: string) {
-    const driver = String(process.env.MAIL_DRIVER || 'smtp').toLowerCase();
+  private logInfo(
+    info: nodemailer.SentMessageInfo,
+    drv: string,
+    to: string,
+    subject: string,
+  ) {
+    if (drv === 'ethereal') {
+      const url = nodemailer.getTestMessageUrl(info);
+      this.logger.log(
+        `Email (Ethereal) enviado para ${to} — preview: ${url}`,
+      );
+    } else if (drv === 'console') {
+      const raw = info.message?.toString?.() || '';
+      this.logger.log(
+        `Email (Console) para ${to} — assunto: ${subject}\n${raw}`,
+      );
+    } else {
+      this.logger.log(`Email enviado para ${to} — assunto: ${subject}`);
+    }
+  }
+
+  private async recordEmailLog(params: {
+    to: string;
+    subject: string;
+    status: EmailLogStatus;
+    driver: string;
+    error?: string | null;
+    previewUrl?: string | null;
+    html?: string | null;
+    meta?: MailMeta;
+  }): Promise<void> {
+    try {
+      await this.logRepository.save(
+        this.logRepository.create({
+          recipient: params.to.slice(0, 255),
+          subject: params.subject.slice(0, 255),
+          templateKey: params.meta?.templateKey ?? null,
+          status: params.status,
+          driver: params.driver,
+          error: params.error ?? null,
+          previewUrl: params.previewUrl ?? null,
+          html: params.html ?? null,
+          orderId: params.meta?.orderId ?? null,
+          isTest: params.meta?.isTest ?? false,
+        }),
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Não foi possível registrar o histórico do email: ${msg}`);
+    }
+  }
+
+  async sendMail(
+    to: string,
+    subject: string,
+    html: string,
+    meta: MailMeta = {},
+  ): Promise<{ status: EmailLogStatus; previewUrl: string | null }> {
+    const driver = this.resolveDriverName();
     const from =
       process.env.MAIL_FROM || process.env.MAIL_USER || 'no-reply@localhost';
 
-    const logInfo = (info: nodemailer.SentMessageInfo, drv: string) => {
-      if (drv === 'ethereal') {
-        const url = nodemailer.getTestMessageUrl(info);
-        this.logger.log(
-          `Email (Ethereal) enviado para ${to} — preview: ${url}`,
-        );
-      } else if (drv === 'console') {
-        const raw = info.message?.toString?.() || '';
-        this.logger.log(
-          `Email (Console) para ${to} — assunto: ${subject}\n${raw}`,
-        );
-      } else {
-        this.logger.log(`Email enviado para ${to} — assunto: ${subject}`);
-      }
-    };
+    let status: EmailLogStatus = 'sent';
+    let usedDriver = driver;
+    let error: string | null = null;
+    let previewUrl: string | null = null;
 
     try {
       const transporter = await this.getTransporter();
@@ -202,11 +317,14 @@ export class MailService {
         subject,
         html,
       });
-      logInfo(info, driver);
+      if (driver === 'ethereal') {
+        previewUrl = nodemailer.getTestMessageUrl(info) || null;
+      }
+      this.logInfo(info, driver, to, subject);
     } catch (err: unknown) {
-      const error = err as { message?: string; code?: string };
-      const msg = error?.message || String(err);
-      const code = error?.code;
+      const errorInfo = err as { message?: string; code?: string };
+      const msg = errorInfo?.message || String(err);
+      const code = errorInfo?.code;
       this.logger.error(`Falha ao enviar email (driver=${driver}): ${msg}`);
       const recoverable =
         code === 'EAUTH' ||
@@ -215,6 +333,15 @@ export class MailService {
         /Unexpected socket close/i.test(msg);
 
       if (!recoverable || driver === 'console') {
+        await this.recordEmailLog({
+          to,
+          subject,
+          status: 'failed',
+          driver,
+          error: msg,
+          html: meta.snapshotHtml ?? html,
+          meta,
+        });
         throw err;
       }
 
@@ -232,41 +359,111 @@ export class MailService {
         subject,
         html,
       });
-      logInfo(info, 'console');
+      this.logInfo(info, 'console', to, subject);
+      status = 'fallback';
+      usedDriver = 'console';
+      error = msg;
     }
+
+    await this.recordEmailLog({
+      to,
+      subject,
+      status,
+      driver: usedDriver,
+      error,
+      previewUrl,
+      html: meta.snapshotHtml ?? html,
+      meta,
+    });
+
+    return { status, previewUrl };
+  }
+
+  /**
+   * Envia um email a partir de um template do sistema, registrando no histórico.
+   */
+  async sendTemplated(
+    key: string,
+    options: {
+      to: string;
+      variables?: TemplateVars;
+      orderId?: string;
+      isTest?: boolean;
+      /** Envia mesmo com o template desativado (usado no envio de teste). */
+      force?: boolean;
+    },
+  ): Promise<TemplatedMailResult> {
+    const { to, orderId, isTest, force } = options;
+    const variables: TemplateVars = {
+      appName: appConfig.name,
+      ...options.variables,
+    };
+    const definition = findEmailTemplateDefinition(key);
+    const template = await this.findTemplate(key);
+    const active = template?.active ?? true;
+    const subject = this.applyVars(
+      template?.subject?.trim() || definition?.subject || appConfig.name,
+      variables,
+    );
+
+    if (!active && !force) {
+      await this.recordEmailLog({
+        to,
+        subject,
+        status: 'skipped',
+        driver: this.resolveDriverName(),
+        error: 'Template desativado no painel de mensageria.',
+        html: null,
+        meta: { templateKey: key, orderId, isTest },
+      });
+      return { skipped: true, subject, status: 'skipped', previewUrl: null };
+    }
+
+    const { html } = await this.renderEmail(key, variables);
+    const sensitiveVars = definition?.sensitiveVars ?? [];
+    const snapshotHtml = sensitiveVars.length
+      ? (
+          await this.renderEmail(
+            key,
+            this.maskSensitive(variables, sensitiveVars),
+          )
+        ).html
+      : html;
+
+    const result = await this.sendMail(to, subject, html, {
+      templateKey: key,
+      orderId,
+      isTest,
+      snapshotHtml,
+    });
+
+    return { skipped: false, subject, ...result };
   }
 
   async sendPasswordResetMail(email: string, code: string) {
-    const subject = `${appConfig.name} — Recuperação de senha`;
-    const html = this.renderWithLayout(
-      'password-reset.hbs',
-      { code },
-      'Recuperação de senha',
-    );
-    await this.sendMail(email, subject, html);
+    await this.sendTemplated('password-reset', {
+      to: email,
+      variables: { code },
+    });
   }
 
   async sendWelcomeMail(to: string, password: string) {
     const frontendUrl = appConfig.frontendUrl.replace(/\/+$/, '');
-    const html = this.renderWithLayout(
-      'welcome-user.hbs',
-      {
+    await this.sendTemplated('welcome-user', {
+      to,
+      variables: {
         email: to,
         password,
         loginUrl: `${frontendUrl}/lojista/login`,
       },
-      'Boas-vindas',
-    );
-    await this.sendMail(to, `Bem-vindo(a) ao ${appConfig.name}`, html);
+    });
   }
 
   async sendNotificationMail(to: string, title: string, message: string) {
-    const html = this.renderWithLayout(
-      'notification.hbs',
-      { title, message },
-      title,
-    );
-    await this.sendMail(to, title, html);
+    await this.sendTemplated('notification', {
+      to,
+      variables: { title, message },
+    });
   }
 
   async sendOrderUpdateMail(
@@ -275,34 +472,32 @@ export class MailService {
     customMessage?: string,
   ) {
     const trimmed = customMessage?.trim() ?? '';
-    const html = this.renderWithLayout(
-      'order-update.hbs',
-      {
+    await this.sendTemplated('order-update', {
+      to: payload.to,
+      orderId: payload.orderId,
+      variables: {
         ...this.orderBaseVars(payload),
         statusLabel,
         customMessage: trimmed,
         isDefault: trimmed ? '' : '1',
       },
-      'Atualização do pedido',
-    );
-    await this.sendMail(
-      payload.to,
-      `Atualização do pedido #${payload.orderId.slice(0, 8)} — ${payload.storeName}`,
-      html,
-    );
+    });
   }
 
   async sendOrderCreatedMail(payload: OrderMailPayload) {
-    const html = this.renderWithLayout(
-      'order-created.hbs',
-      this.orderBaseVars(payload),
-      'Pedido confirmado',
-    );
-    await this.sendMail(
-      payload.to,
-      `Pedido confirmado #${payload.orderId.slice(0, 8)} — ${payload.storeName}`,
-      html,
-    );
+    await this.sendTemplated('order-created', {
+      to: payload.to,
+      orderId: payload.orderId,
+      variables: this.orderBaseVars(payload),
+    });
+  }
+
+  async sendOrderInProductionMail(payload: OrderMailPayload) {
+    await this.sendTemplated('order-in-production', {
+      to: payload.to,
+      orderId: payload.orderId,
+      variables: this.orderBaseVars(payload),
+    });
   }
 
   async sendOrderFulfillmentMail(
@@ -315,32 +510,23 @@ export class MailService {
       mode === FulfillmentMode.Delivery
         ? 'Pedido enviado'
         : 'Pronto para retirada';
-    const html = this.renderWithLayout(
-      'order-fulfillment.hbs',
-      {
+    await this.sendTemplated('order-fulfillment', {
+      to: payload.to,
+      orderId: payload.orderId,
+      variables: {
         ...this.orderBaseVars(payload),
+        pageTitle,
         isDelivery,
         isPickup,
       },
-      pageTitle,
-    );
-    await this.sendMail(
-      payload.to,
-      `${pageTitle} #${payload.orderId.slice(0, 8)} — ${payload.storeName}`,
-      html,
-    );
+    });
   }
 
   async sendOrderCompletedMail(payload: OrderMailPayload) {
-    const html = this.renderWithLayout(
-      'order-completed.hbs',
-      this.orderBaseVars(payload),
-      'Pedido finalizado',
-    );
-    await this.sendMail(
-      payload.to,
-      `Pedido finalizado #${payload.orderId.slice(0, 8)} — ${payload.storeName}`,
-      html,
-    );
+    await this.sendTemplated('order-completed', {
+      to: payload.to,
+      orderId: payload.orderId,
+      variables: this.orderBaseVars(payload),
+    });
   }
 }

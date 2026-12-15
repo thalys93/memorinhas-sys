@@ -11,6 +11,7 @@ import {
   Store,
   Tags,
   Bell,
+  Mail,
   Upload,
   Users,
   X,
@@ -90,9 +91,14 @@ function AdminPrivateLayout() {
     { id: 'tipos-produto', label: 'Tipos de produto', icon: <Package size={20} /> },
     { id: 'campos-produto', label: 'Campos de produto', icon: <Tags size={20} /> },
     { id: 'notificacoes', label: 'Notificações', icon: <Bell size={20} /> },
+    { id: 'mensageria', label: 'Mensageria', icon: <Mail size={20} /> },
   ];
 
-  const activeTab = location.pathname.replace('/admin', '').replace(/^\//, '') || '';
+  const activeTab =
+    location.pathname
+      .replace('/admin', '')
+      .replace(/^\//, '')
+      .split('/')[0] ?? '';
 
   const handleLogout = () => {
     logout();

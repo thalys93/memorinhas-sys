@@ -654,3 +654,109 @@
   font-style: italic;
 }
 
+/* Editor visual de templates de email (documento com aparência de email) */
+.email-editor-content {
+  min-height: 380px;
+  padding: 20px;
+  outline: none;
+  background: #ffffff;
+  color: #1d1d1f;
+  caret-color: #1d1d1f;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.email-editor-content h1,
+.email-editor-content h2,
+.email-editor-content h3 {
+  color: #1d1d1f;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.email-editor-content h1 {
+  font-size: 1.5rem;
+  margin: 0 0 0.6em;
+}
+
+.email-editor-content h2 {
+  font-size: 1.25rem;
+  margin: 0 0 0.55em;
+}
+
+.email-editor-content h3 {
+  font-size: 1.0625rem;
+  margin: 0 0 0.5em;
+}
+
+.email-editor-content h1:first-child,
+.email-editor-content h2:first-child,
+.email-editor-content h3:first-child {
+  margin-top: 0;
+}
+
+.email-editor-content p {
+  margin: 0 0 0.75em;
+}
+
+.email-editor-content p:last-child {
+  margin-bottom: 0;
+}
+
+.email-editor-content ul,
+.email-editor-content ol {
+  margin: 0.75em 0;
+  padding-left: 1.4em;
+}
+
+.email-editor-content ul {
+  list-style: disc;
+}
+
+.email-editor-content ol {
+  list-style: decimal;
+}
+
+.email-editor-content a {
+  color: #8a6240;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.email-editor-content strong {
+  font-weight: 600;
+}
+
+.email-editor-content blockquote {
+  margin: 1em 0;
+  padding-left: 1em;
+  border-left: 3px solid #d2d2d7;
+  color: #6e6e73;
+}
+
+.email-editor-content hr {
+  margin: 1.25em 0;
+  border: 0;
+  border-top: 1px solid #d2d2d7;
+}
+
+.email-editor-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5em 0;
+}
+
+.email-editor-content .email-var-token {
+  border-radius: 4px;
+  padding: 0 3px;
+  background: color-mix(in srgb, #8a6240 14%, transparent);
+  color: #8a6240;
+  font-weight: 500;
+}
+
+.email-editor-content .ProseMirror-selectednode {
+  outline: 2px solid #8a6240;
+  outline-offset: 2px;
+}
+
+

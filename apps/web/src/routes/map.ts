@@ -35,6 +35,9 @@ import { ProductAttributeFieldsPage } from '@/subdomains/admin/pages/ProductAttr
 import { NotificationsPage as AdminNotificationsPage } from '@/subdomains/admin/pages/Notifications/NotificationsPage';
 import { NotificationFormPage as AdminNotificationFormPage } from '@/subdomains/admin/pages/Notifications/NotificationFormPage';
 import { NotificationsPage as ShopkeeperNotificationsPage } from '@/subdomains/shopkeeper/pages/Notifications/NotificationsPage';
+import { MessagingTemplatesPage } from '@/subdomains/admin/pages/Messaging/MessagingTemplatesPage';
+import { EmailTemplateEditorPage } from '@/subdomains/admin/pages/Messaging/EmailTemplateEditorPage';
+import { MessagingLogsPage } from '@/subdomains/admin/pages/Messaging/MessagingLogsPage';
 import { NotFoundPage } from '@/pages/not-found';
 import type { RoutesGroup } from '@/types/routes.types';
 
@@ -92,6 +95,9 @@ export const AdminRoutes: RoutesGroup = {
     { path: 'notificacoes', element: AdminNotificationsPage },
     { path: 'notificacoes/nova', element: AdminNotificationFormPage },
     { path: 'notificacoes/:id', element: AdminNotificationFormPage },
+    { path: 'mensageria', element: MessagingTemplatesPage },
+    { path: 'mensageria/historico', element: MessagingLogsPage },
+    { path: 'mensageria/templates/:key', element: EmailTemplateEditorPage },
   ],
   privateMiddleware: AdminPrivateLayout,
 };

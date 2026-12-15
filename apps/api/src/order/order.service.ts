@@ -272,6 +272,7 @@ export class OrderService {
         .getRawMany();
 
     let pendingCount = 0;
+    let inProductionCount = 0;
     let completedCount = 0;
     let cancelledCount = 0;
     let revenue = 0;
@@ -279,6 +280,7 @@ export class OrderService {
     for (const row of rows) {
       const count = Number(row.count);
       if (row.status === OrderStatus.Pending) pendingCount = count;
+      if (row.status === OrderStatus.InProduction) inProductionCount = count;
       if (row.status === OrderStatus.Completed) {
         completedCount = count;
         revenue = Number(row.revenue);
@@ -288,6 +290,7 @@ export class OrderService {
 
     return {
       pendingCount,
+      inProductionCount,
       completedCount,
       cancelledCount,
       revenue,
@@ -323,6 +326,10 @@ export class OrderService {
     await this.safeSendMail(async () => {
       if (!order.customerEmail) return;
       const payload = this.toMailPayload(order, store.name);
+
+      if (dto.status === OrderStatus.InProduction) {
+        await this.mailService.sendOrderInProductionMail(payload);
+      }
 
       if (dto.status === OrderStatus.Shipped && dto.fulfillmentMode) {
         await this.mailService.sendOrderFulfillmentMail(
@@ -370,15 +377,17 @@ export class OrderService {
     }
 
     const statusLabel =
-      order.status === OrderStatus.Completed
-        ? 'Finalizado'
-        : order.status === OrderStatus.Cancelled
-          ? 'Cancelado'
-          : order.status === OrderStatus.Shipped
-            ? order.fulfillmentMode === FulfillmentMode.Pickup
-              ? 'Pronto para retirada'
-              : 'Enviado'
-            : 'Em andamento';
+      order.status === OrderStatus.InProduction
+        ? 'Em produção'
+        : order.status === OrderStatus.Completed
+          ? 'Finalizado'
+          : order.status === OrderStatus.Cancelled
+            ? 'Cancelado'
+            : order.status === OrderStatus.Shipped
+              ? order.fulfillmentMode === FulfillmentMode.Pickup
+                ? 'Pronto para retirada'
+                : 'Enviado'
+              : 'Em andamento';
 
     await this.mailService.sendOrderUpdateMail(
       this.toMailPayload(order, store.name),

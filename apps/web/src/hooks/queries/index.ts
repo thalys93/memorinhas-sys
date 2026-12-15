@@ -9,6 +9,7 @@ import { authService } from '@/services/auth.service';
 import { orderService } from '@/services/order.service';
 import { offerService } from '@/services/offer.service';
 import { notificationService } from '@/services/notification.service';
+import { messagingService } from '@/services/messaging.service';
 import { useAuthStore } from '@/store/use-auth-store';
 import { env } from '@/constants/env';
 import type {
@@ -21,8 +22,12 @@ import type {
   CreateProductTypePayload,
   CreateRolePayload,
   CreateUserPayload,
+  EmailLogFilters,
+  EmailTemplatePreviewPayload,
   NotifyOrderPayload,
   PublicProductFilters,
+  SendTestEmailPayload,
+  UpdateEmailTemplatePayload,
   UpdateNotificationPayload,
   UpdateOfferPayload,
   UpdateOrderStatusPayload,
@@ -59,6 +64,16 @@ export const queryKeys = {
   notifications: (page?: number) => ['notifications', page] as const,
   notification: (id: string) => ['notifications', 'detail', id] as const,
   notificationsFeed: ['notifications', 'feed'] as const,
+  emailTemplates: ['messaging', 'templates'] as const,
+  emailTemplate: (key: string) => ['messaging', 'templates', key] as const,
+  emailTemplatePreview: (
+    key: string,
+    draft: EmailTemplatePreviewPayload,
+  ) => ['messaging', 'templates', key, 'preview', draft] as const,
+  emailLogs: (filters: EmailLogFilters) =>
+    ['messaging', 'logs', filters] as const,
+  emailLog: (id: string) => ['messaging', 'logs', 'detail', id] as const,
+  emailLogsSummary: ['messaging', 'logs', 'summary'] as const,
 };
 
 export function usePublicStore(brandUrl = env.storeBrandUrl) {
@@ -565,5 +580,98 @@ export function useDeleteOrder() {
       qc.invalidateQueries({ queryKey: queryKeys.ordersSummary });
       qc.removeQueries({ queryKey: queryKeys.order(id) });
     },
+  });
+}
+
+export function useEmailTemplates() {
+  return useQuery({
+    queryKey: queryKeys.emailTemplates,
+    queryFn: () => messagingService.listTemplates(),
+  });
+}
+
+export function useEmailTemplate(key: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.emailTemplate(key),
+    queryFn: () => messagingService.getTemplate(key),
+    enabled: Boolean(key) && enabled,
+  });
+}
+
+export function useEmailTemplatePreview(
+  key: string,
+  draft: EmailTemplatePreviewPayload,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.emailTemplatePreview(key, draft),
+    queryFn: () => messagingService.previewTemplate(key, draft),
+    enabled: Boolean(key) && enabled,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export function useUpdateEmailTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      key,
+      payload,
+    }: {
+      key: string;
+      payload: UpdateEmailTemplatePayload;
+    }) => messagingService.updateTemplate(key, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['messaging', 'templates'] });
+    },
+  });
+}
+
+export function useResetEmailTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => messagingService.resetTemplate(key),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['messaging', 'templates'] });
+    },
+  });
+}
+
+export function useSendTestEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      key,
+      payload,
+    }: {
+      key: string;
+      payload: SendTestEmailPayload;
+    }) => messagingService.sendTestEmail(key, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['messaging', 'logs'] });
+    },
+  });
+}
+
+export function useEmailLogs(filters: EmailLogFilters) {
+  return useQuery({
+    queryKey: queryKeys.emailLogs(filters),
+    queryFn: () => messagingService.listLogs(filters),
+  });
+}
+
+export function useEmailLog(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.emailLog(id),
+    queryFn: () => messagingService.getLog(id),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useEmailLogsSummary() {
+  return useQuery({
+    queryKey: queryKeys.emailLogsSummary,
+    queryFn: () => messagingService.logsSummary(),
   });
 }

@@ -1,10 +1,18 @@
 import type { LucideIcon } from 'lucide-react'
-import { CheckCircle2, Clock, PackageCheck, Truck, XCircle } from 'lucide-react'
+import {
+  CheckCircle2,
+  Clock,
+  Factory,
+  PackageCheck,
+  Truck,
+  XCircle,
+} from 'lucide-react'
 import type { FulfillmentMode, OrderStatus } from '@/types/api'
 import { cn } from '@/lib/utils'
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   pending: 'Pendente',
+  in_production: 'Em produção',
   shipped: 'Enviado',
   completed: 'Finalizado',
   cancelled: 'Cancelado',
@@ -12,6 +20,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 
 export const ORDER_STATUS_ICON: Record<OrderStatus, LucideIcon> = {
   pending: Clock,
+  in_production: Factory,
   shipped: Truck,
   completed: CheckCircle2,
   cancelled: XCircle,
@@ -20,6 +29,8 @@ export const ORDER_STATUS_ICON: Record<OrderStatus, LucideIcon> = {
 export const ORDER_STATUS_CLASS: Record<OrderStatus, string> = {
   pending:
     'border-transparent bg-amber-500 text-white dark:bg-amber-500 dark:text-white',
+  in_production:
+    'border-transparent bg-violet-500 text-white dark:bg-violet-500 dark:text-white',
   shipped:
     'border-transparent bg-sky-500 text-white dark:bg-sky-500 dark:text-white',
   completed:
