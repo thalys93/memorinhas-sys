@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import DOMPurify from 'dompurify'
-import { ArrowLeft, Camera, Minus, Plus, Share2, Star, Truck } from 'lucide-react'
+import { ArrowLeft, Camera, Minus, Plus, Share2, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Carousel,

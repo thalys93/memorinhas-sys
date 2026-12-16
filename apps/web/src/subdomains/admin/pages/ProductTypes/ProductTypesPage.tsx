@@ -84,7 +84,7 @@ export function ProductTypesPage() {
         <div>
           <h1 className="text-section-title mb-1">Tipos de produto</h1>
           <p className="text-muted-foreground text-sm">
-            Catálogo global usado pelas lojas ao cadastrar produtos.
+            Catálogo global usado pela loja ao cadastrar produtos.
           </p>
         </div>
 

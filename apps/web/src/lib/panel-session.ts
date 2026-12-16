@@ -32,7 +32,7 @@ export interface PanelSignInResult {
 }
 
 /**
- * Valida os papéis do painel, ativa a loja (quando lojista) e grava a sessão.
+ * Valida os papéis do painel, confirma o vínculo do lojista e grava a sessão.
  * Usado no login, no reset de senha e após a troca obrigatória de senha.
  */
 export async function signInToPanel(
@@ -49,7 +49,7 @@ export async function signInToPanel(
 
   const mustChangePassword = Boolean(userData.mustChangePassword);
   const authUser = toAuthUser(userData);
-  const { setSession, setActiveStore } = useAuthStore.getState();
+  const { setSession } = useAuthStore.getState();
 
   if (mustChangePassword) {
     setSession(token, authUser);
@@ -58,11 +58,10 @@ export async function signInToPanel(
 
   if (panel === 'lojista') {
     try {
-      const { data } = await api.get<{ found: Store }>('/auth/store', {
+      await api.get<{ found: Store }>('/auth/store', {
         headers: { Authorization: `Bearer ${token}` },
       });
       setSession(token, authUser);
-      setActiveStore(data.found.id);
     } catch {
       return { ok: false, error: 'Sua conta não está vinculada à loja.' };
     }

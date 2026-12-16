@@ -28,6 +28,7 @@ import {
 } from '@/subdomains/shared/pages/ChangePasswordPage';
 import { AdminDashboardPage } from '@/subdomains/admin/pages/Dashboard/AdminDashboardPage';
 import { StoresPage } from '@/subdomains/admin/pages/Stores/StoresPage';
+import { LegacyAdminStoreRedirect } from './legacy-redirects';
 import { UsersPage } from '@/subdomains/admin/pages/Users/UsersPage';
 import { RolesPage } from '@/subdomains/admin/pages/Roles/RolesPage';
 import { ProductTypesPage } from '@/subdomains/admin/pages/ProductTypes/ProductTypesPage';
@@ -87,7 +88,7 @@ export const AdminRoutes: RoutesGroup = {
   private: [
     { path: '', element: AdminDashboardPage },
     { path: 'loja', element: StoresPage },
-    { path: 'lojas', element: StoresPage },
+    { path: 'lojas', element: LegacyAdminStoreRedirect },
     { path: 'usuarios', element: UsersPage },
     { path: 'papeis', element: RolesPage },
     { path: 'tipos-produto', element: ProductTypesPage },
