@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Save } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { useAuthStore } from '@/store/use-auth-store'
 import {
   useProduct,
   useCreateProduct,
@@ -31,8 +30,6 @@ export const ProductFormPage = () => {
   const isNew = !id
 
   const navigate = useNavigate()
-  const activeStoreId = useAuthStore((s) => s.activeStoreId)
-  const setActiveStore = useAuthStore((s) => s.setActiveStore)
   const { data: store, isLoading: storeLoading, isError: storeError } = useStore()
   const {
     data: product,
@@ -45,10 +42,6 @@ export const ProductFormPage = () => {
   const [saving, setSaving] = useState(false)
   const [ready, setReady] = useState(isNew)
   const hydratedIdRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (store?.id) setActiveStore(store.id)
-  }, [store, setActiveStore])
 
   useEffect(() => {
     if (isNew) {
@@ -77,7 +70,7 @@ export const ProductFormPage = () => {
     return () => revokePreviews(form.pendingPreviews)
   }, [])
 
-  const storeId = store?.id ?? activeStoreId
+  const storeId = store?.id
 
   const handleSave = async () => {
     if (!storeId) return

@@ -137,16 +137,9 @@ const PAGE_META: { match: string | RegExp; meta: PageMeta }[] = [
     },
   },
   {
-    match: '/admin/lojas',
-    meta: {
-      segments: ['Admin', 'Lojas'],
-      robots: PRIVATE_ROBOTS,
-    },
-  },
-  {
     match: '/admin/loja',
     meta: {
-      segments: ['Admin', 'Lojas'],
+      segments: ['Admin', 'Loja'],
       robots: PRIVATE_ROBOTS,
     },
   },

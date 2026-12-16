@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
@@ -35,25 +36,32 @@ export class StoreService {
     private readonly mailService: MailService,
   ) {}
 
+  /**
+   * ADR-001: a instalação tem exatamente uma loja. Este é o único ponto que
+   * resolve a loja canônica; nenhum outro módulo deve consultar `stores`.
+   */
   async getCanonicalStore(relations: string[] = []): Promise<Store> {
-    const count = await this.storeRepository.count();
-    if (count > 1) {
-      this.logger.warn(
-        `Found ${count} stores; using oldest as canonical (single-tenant).`,
-      );
-    }
-
-    const store = await this.storeRepository.findOne({
-      where: {},
-      order: { createdAt: 'ASC' },
+    const stores = await this.storeRepository.find({
       relations,
+      take: 2,
     });
 
-    if (!store) {
+    if (stores.length === 0) {
       throw new NotFoundException('api.store.not.found');
     }
 
-    return store;
+    if (stores.length > 1) {
+      this.logger.error(
+        `Configuração inválida: ${stores.length} lojas encontradas (${stores
+          .map((store) => `${store.id} (${store.brand_url})`)
+          .join(', ')}). A instalação deve ter exatamente uma loja.`,
+      );
+      throw new InternalServerErrorException(
+        'Configuração inválida: a instalação deve ter exatamente uma loja.',
+      );
+    }
+
+    return stores[0];
   }
 
   async findOne(authUser: AuthUser) {

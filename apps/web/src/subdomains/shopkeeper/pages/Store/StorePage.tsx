@@ -5,7 +5,6 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAuthStore } from '@/store/use-auth-store'
 import { useStore, useUpdateStore } from '@/hooks/queries'
 import { isStorageKey, resolveStorageUrl, uploadToStorage } from '@/lib/storage-upload'
 import { storageService } from '@/services/storage.service'
@@ -18,8 +17,13 @@ import {
   toBrazilWhatsappDigits,
   DEFAULT_WHATSAPP_MESSAGE,
 } from '@/lib/store-contact'
-import { DEFAULT_STORE_PRIMARY, applyStorePrimaryColor } from '@/lib/theme-color'
 import { toast } from '@/lib/toast'
+import {
+  AUTH_UPLOAD_LIMIT_LABEL,
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_FORMATS_LABEL,
+  uploadSizeError,
+} from '@/constants/upload'
 import type { StoreContactSettings } from '@/types/api'
 import { DEFAULT_PAYMENT_METHODS } from '@/types/api'
 import { CitiesChipsInput } from '@/components/cities-chips-input'
@@ -27,7 +31,6 @@ import { cn } from '@/lib/utils'
 import { Shimmer } from '@shimmer-from-structure/react'
 
 export const StorePage = () => {
-  const setActiveStore = useAuthStore((s) => s.setActiveStore)
   const { data: store, isLoading, isError } = useStore()
   const updateStore = useUpdateStore()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -44,7 +47,6 @@ export const StorePage = () => {
 
   useEffect(() => {
     if (!store) return
-    setActiveStore(store.id)
     setStoreName(store.name ?? '')
     setLocation(store.settings?.profile?.location ?? '')
     setContact({
@@ -59,7 +61,7 @@ export const StorePage = () => {
     setHeroVersion(store.updatedAt ?? '')
     setPendingFile(null)
     setHeroBroken(false)
-  }, [store, setActiveStore])
+  }, [store])
 
   useEffect(() => {
     return () => {
@@ -68,6 +70,11 @@ export const StorePage = () => {
   }, [localPreviewUrl])
 
   const selectHeroFile = (file: File) => {
+    const error = uploadSizeError(file, 'authenticated')
+    if (error) {
+      toast(error)
+      return
+    }
     if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl)
     setPendingFile(file)
     setLocalPreviewUrl(URL.createObjectURL(file))
@@ -212,7 +219,7 @@ export const StorePage = () => {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_UPLOAD_ACCEPT}
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
@@ -248,6 +255,9 @@ export const StorePage = () => {
                       Preview local — será enviada ao salvar
                     </p>
                   ) : null}
+                  <p className="text-center text-xs text-muted-foreground">
+                    {IMAGE_UPLOAD_FORMATS_LABEL} · {AUTH_UPLOAD_LIMIT_LABEL}
+                  </p>
                   <Button
                     type="button"
                     variant="outline"

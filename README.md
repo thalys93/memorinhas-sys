@@ -2,57 +2,78 @@
 
 Sistema de e-commerce para personalização e venda de produtos fotográficos (ímãs, porta-retratos e similares). Inclui vitrine pública, painel do lojista e painel administrativo.
 
-## Estrutura
+## Arquitetura
+
+Monorepo npm workspaces com **uma loja por instalação** (single-tenant, ADR-001). Não existe seleção ou troca de loja na UI nem no estado da aplicação.
 
 ```
 memorinhas-sys/
-├── frontend/   # React + Vite (vitrine, lojista, admin)
-├── backend/    # NestJS + PostgreSQL (API)
-└── design_system/
+├── apps/
+│   ├── api/            # NestJS + PostgreSQL
+│   └── web/            # React + Vite (vitrine, lojista, admin)
+├── design_system/
+└── package.json        # scripts do workspace
 ```
 
 | Pasta | Stack | Porta padrão |
 | ----- | ----- | ------------ |
-| `frontend/` | React 19, Vite, Tailwind, TanStack Query, Zustand | `3000` |
-| `backend/` | NestJS 11, TypeORM, PostgreSQL 16 | `3001` |
+| `apps/web` | React 19, Vite, Tailwind, TanStack Query, Zustand | `3000` |
+| `apps/api` | NestJS 11, TypeORM, PostgreSQL 16 | `3001` |
+| PostgreSQL (Docker) | `postgres:16-alpine`, serviço `db` | `5433` no host |
+| Storage (Docker) | Floci (S3 local), serviço `floci` | `4567` no host |
 
 ## Pré-requisitos
 
-- Node.js 20+ (22+ recomendado)
+- Node.js 22+ (20+ mínimo)
 - npm
-- Docker (para o PostgreSQL)
+- Docker (para PostgreSQL e storage local)
 
 ## Como subir o projeto
 
-### 1. Backend
+Na raiz:
 
 ```bash
-cd backend
-cp .env.example .env
-docker compose up -d memorinhas_db
 npm install
-npm run start:dev
-```
 
-Ou API + banco no Docker: `npm run deploy` (ou `docker compose up -d --build`). Tunnel Cloudflare: ver [backend/README.md](backend/README.md).
+# Sobe db + floci e roda as migrations
+npm run infra
 
-- API: http://localhost:3001/api/v0/system-check
-- Swagger: http://localhost:3001/api/v0
-
-Detalhes em [backend/README.md](backend/README.md).
-
-### 2. Frontend
-
-```bash
-cd frontend
-cp .env.example .env
-npm install
+# API + web em paralelo
 npm run dev
 ```
 
 - App: http://localhost:3000
+- API: http://localhost:3001/api/v0/system-check
+- Swagger: http://localhost:3001/api/v0
 
-Detalhes em [frontend/README.md](frontend/README.md).
+Também é possível rodar separado:
+
+```bash
+npm run dev:api
+npm run dev:web
+```
+
+Os envs ficam em `apps/api/.env` e `apps/web/.env` (copie dos respectivos `.env.example`). Detalhes em [apps/api/README.md](apps/api/README.md) e [apps/web/README.md](apps/web/README.md).
+
+## Scripts úteis
+
+| Comando | Descrição |
+| ------- | --------- |
+| `npm run dev` | API + web em paralelo |
+| `npm run dev:api` | API com watch |
+| `npm run dev:web` | Vite |
+| `npm run build` | Build de API e web |
+| `npm run infra` | Sobe `db` + `floci` e aplica migrations |
+| `npm run deploy:web` | Build + deploy do web no Firebase Hosting |
+| `npm run mig:run -w api` | Aplica migrations pendentes |
+| `npm test -w api` | Testes unitários da API |
+
+A API também pode rodar em Docker: `npm run deploy -w api` (ver README da API).
+
+### Notas do monorepo
+
+- O Nest resolve alguns drivers a partir da raiz (`@nestjs/platform-express`, `class-validator`, `class-transformer`); por isso essas dependências também aparecem no `package.json` raiz.
+- Os arquivos de ambiente ficam em `apps/api/.env` e `apps/web/.env`; nunca commite `.env`.
 
 ## Áreas da aplicação
 
@@ -60,8 +81,8 @@ Detalhes em [frontend/README.md](frontend/README.md).
 | ---- | --- | --------- |
 | Vitrine | `/` | Landing, catálogo e customizador |
 | Lojista | `/lojista` | Pedidos, produtos, frete e loja |
-| Admin | `/admin` | Lojas, usuários, papéis e tipos de produto |
+| Admin | `/admin` | Loja, usuários, papéis e tipos de produto |
 
 ## Licença
 
-O backend está sob MIT — veja [backend/LICENSE](backend/LICENSE).
+A API está sob MIT — veja [apps/api/LICENSE](apps/api/LICENSE).

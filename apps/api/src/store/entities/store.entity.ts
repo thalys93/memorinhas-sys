@@ -12,6 +12,11 @@ import { User } from 'src/user/entities/user.entity';
 import { Product } from 'src/product/entities/product.entity';
 import type { StoreSettings } from '../interfaces/store-settings.interface';
 
+/**
+ * ADR-001: uma instalação tem exatamente uma linha em `stores`. O índice único
+ * `UQ_stores_single_row` (migration EnforceSingleStore) garante a invariante no
+ * banco; a leitura passa sempre por `StoreService.getCanonicalStore`.
+ */
 @Entity('stores')
 export class Store {
   @PrimaryGeneratedColumn('uuid')

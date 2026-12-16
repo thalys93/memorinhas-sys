@@ -13,9 +13,7 @@ interface AuthUser {
 interface AuthState {
   token: string | null
   user: AuthUser | null
-  activeStoreId: string | null
   setSession: (token: string, user: AuthUser) => void
-  setActiveStore: (storeId: string) => void
   logout: () => void
 }
 
@@ -24,15 +22,17 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       token: null,
       user: null,
-      activeStoreId: null,
       setSession: (token, user) => set({ token, user }),
-      setActiveStore: (storeId) => set({ activeStoreId: storeId }),
       logout: () => {
-        set({ token: null, user: null, activeStoreId: null })
+        set({ token: null, user: null })
         localStorage.removeItem('auth-storage')
         clearShopkeeperSitePreview()
       },
     }),
-    { name: 'auth-storage' },
+    {
+      name: 'auth-storage',
+      // Só token/usuário são persistidos; descarta chaves legadas como `activeStoreId`.
+      partialize: (state) => ({ token: state.token, user: state.user }),
+    },
   ),
 )

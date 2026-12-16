@@ -21,6 +21,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { isStorageKey, resolveStorageUrl, uploadToStorage } from '@/lib/storage-upload'
 import { storageService } from '@/services/storage.service'
+import {
+  AUTH_UPLOAD_LIMIT_LABEL,
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_FORMATS_LABEL,
+  uploadSizeError,
+} from '@/constants/upload'
 import { toast } from '@/lib/toast'
 import { getInitials } from '@/lib/user-display'
 import { cn } from '@/lib/utils'
@@ -66,6 +72,11 @@ export function AvatarUploadModal({
 
   const selectFile = (file: File) => {
     if (!file.type.startsWith('image/')) return
+    const error = uploadSizeError(file, 'authenticated')
+    if (error) {
+      toast(error)
+      return
+    }
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setPendingFile(file)
     setPreviewUrl(URL.createObjectURL(file))
@@ -139,12 +150,15 @@ export function AvatarUploadModal({
             <DialogDescription>
               Arraste uma imagem ou clique para escolher. Salve para enviar.
             </DialogDescription>
+            <p className="text-xs text-muted-foreground">
+              {IMAGE_UPLOAD_FORMATS_LABEL} · {AUTH_UPLOAD_LIMIT_LABEL}
+            </p>
           </DialogHeader>
 
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept={IMAGE_UPLOAD_ACCEPT}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0]

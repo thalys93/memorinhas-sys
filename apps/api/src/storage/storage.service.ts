@@ -10,6 +10,7 @@ import {
   type FileStorage,
   type StoredFile,
 } from 'src/shared/storage/file-storage.tokens';
+import { assertAllowedUpload } from './upload-validation';
 
 @Injectable()
 export class StorageService {
@@ -17,15 +18,25 @@ export class StorageService {
     @Inject(FILE_STORAGE) private readonly fileStorage: FileStorage,
   ) {}
 
+  async uploadPublicFile(file: Express.Multer.File): Promise<StoredFile> {
+    assertAllowedUpload(file, 'public');
+    return this.persist('assets', file);
+  }
+
   async uploadFile(
     folder: string,
     file: Express.Multer.File,
     fileName?: string,
   ): Promise<StoredFile> {
-    if (!file) {
-      throw new BadRequestException('File is required');
-    }
+    assertAllowedUpload(file, 'authenticated');
+    return this.persist(folder, file, fileName);
+  }
 
+  private async persist(
+    folder: string,
+    file: Express.Multer.File,
+    fileName?: string,
+  ): Promise<StoredFile> {
     const sanitizedFolder = this.sanitizePathSegment(folder || 'assets');
     return this.fileStorage.save(
       sanitizedFolder,
