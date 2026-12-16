@@ -40,6 +40,13 @@ async function bootstrap() {
     ],
   });
 
+  // Atrás do Cloudflare Tunnel o socket vem de 127.0.0.1; confiar no primeiro
+  // proxy faz o rate limit por IP usar o IP real do cliente.
+  const httpAdapter = app.getHttpAdapter().getInstance() as {
+    set: (setting: string, value: unknown) => void;
+  };
+  httpAdapter.set('trust proxy', 1);
+
   app.enableCors({
     origin: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],

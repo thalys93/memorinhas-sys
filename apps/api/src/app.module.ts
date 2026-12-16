@@ -19,7 +19,6 @@ import { OrderModule } from './order/order.module';
 import { OfferModule } from './offer/offer.module';
 import { ShareModule } from './share/share.module';
 import { NotificationModule } from './notification/notification.module';
-import { OgImageModule } from './og-image/og-image.module';
 import { FirstAccessInterceptor } from './security/first-access.interceptor';
 
 @Module({
@@ -45,7 +44,6 @@ import { FirstAccessInterceptor } from './security/first-access.interceptor';
     OfferModule,
     ShareModule,
     NotificationModule,
-    OgImageModule,
   ],
   controllers: [AppController],
   providers: [

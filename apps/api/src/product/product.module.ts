@@ -12,7 +12,6 @@ import { ProductType } from 'src/product-types/entities/product-type.entity';
 import { ProductAttributeField } from 'src/product-attribute-fields/entities/product-attribute-field.entity';
 import { StoreModule } from 'src/store/store.module';
 import { OfferModule } from 'src/offer/offer.module';
-import { OgImageModule } from 'src/og-image/og-image.module';
 
 @Module({
   imports: [
@@ -25,7 +24,6 @@ import { OgImageModule } from 'src/og-image/og-image.module';
     ]),
     StoreModule,
     OfferModule,
-    OgImageModule,
   ],
   controllers: [ProductControllerProtected, ProductControllerPublic],
   providers: [ProductService],

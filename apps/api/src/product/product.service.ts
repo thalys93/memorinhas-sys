@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -15,7 +14,6 @@ import { ProductAttributeField } from 'src/product-attribute-fields/entities/pro
 import { ProductAttributeFieldType } from 'src/enums/ProductAttributeFieldType';
 import { ProductPricingMode } from 'src/enums/ProductPricingMode';
 import { roundMoney } from 'src/helpers/offer-pricing';
-import { OgImageService } from 'src/og-image/og-image.service';
 import { Product } from './entities/product.entity';
 import { ProductPriceTier } from './entities/product-price-tier.entity';
 import { ProductQuantityRange } from './entities/product-quantity-range.entity';
@@ -51,7 +49,6 @@ const OFFER_PRICE_EXPR = `COALESCE((SELECT product.value * (1 - offer_price.disc
 
 @Injectable()
 export class ProductService {
-  private readonly logger = new Logger(ProductService.name);
   constructor(
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
@@ -65,7 +62,6 @@ export class ProductService {
     private readonly quantityRangeRepository: Repository<ProductQuantityRange>,
     private readonly storeService: StoreService,
     private readonly offerService: OfferService,
-    private readonly ogImageService: OgImageService,
   ) {}
 
   async paginate(
@@ -204,11 +200,6 @@ export class ProductService {
 
     await this.productRepository.save(product);
 
-    // Generate OG image asynchronously
-    this.generateOgImageForProduct(product, store.name).catch((error) => {
-      this.logger?.error('Failed to generate OG image', error);
-    });
-
     return { message: 'api.product.created', product };
   }
 
@@ -288,12 +279,11 @@ export class ProductService {
       throw new BadRequestException('api.product.price_tier.required');
     }
 
-    await this.productRepository.save(product);
+    // A geração de OG image foi removida junto do módulo og-image. Limpa o
+    // valor antigo para o share usar a imagem atual do produto.
+    product.ogImageUrl = null;
 
-    // Generate OG image asynchronously
-    this.generateOgImageForProduct(product, store.name).catch((error) => {
-      this.logger?.error('Failed to generate OG image', error);
-    });
+    await this.productRepository.save(product);
 
     return { message: 'api.product.updated', product };
   }
@@ -683,45 +673,5 @@ export class ProductService {
       default:
         throw new BadRequestException('api.product.attribute.value.invalid');
     }
-  }
-
-  private async generateOgImageForProduct(product: Product, storeName: string) {
-    if (!product.product_imgs?.[0]) {
-      return;
-    }
-
-    try {
-      const productImageUrl = this.resolvePublicImageUrl(product.product_imgs[0]);
-      const ogPrice =
-        product.value !== null && product.value !== undefined
-          ? Number(product.value)
-          : product.priceTiers?.length
-            ? Math.min(
-                ...product.priceTiers.map((tier) => Number(tier.totalPrice)),
-              )
-            : undefined;
-
-      const ogImageUrl = await this.ogImageService.generate({
-        title: product.name,
-        price: ogPrice,
-        productImageUrl,
-        storeName,
-        ctaText: 'Saiba Mais',
-      });
-
-      product.ogImageUrl = ogImageUrl;
-      await this.productRepository.save(product);
-    } catch (error) {
-      this.logger.error('Failed to generate OG image for product', error);
-    }
-  }
-
-  private resolvePublicImageUrl(url: string): string {
-    if (/^(https?:|blob:|data:)/i.test(url)) {
-      return url;
-    }
-    const publicApiUrl = process.env.APP_PUBLIC_URL || '';
-    const apiVersion = process.env.API_VERSION || 'v0';
-    return `${publicApiUrl}/api/${apiVersion}/storage/files?key=${encodeURIComponent(url)}`;
   }
 }

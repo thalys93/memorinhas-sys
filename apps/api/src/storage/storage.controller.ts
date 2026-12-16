@@ -2,6 +2,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Post,
   Query,
   StreamableFile,
@@ -11,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -26,6 +28,12 @@ import {
 } from 'src/enums/RoleGroups';
 import { RolesDecorator } from 'src/security/roles.decorator';
 import { RolesGuard } from 'src/security/roles.guard';
+import {
+  AUTH_UPLOAD_MAX_BYTES,
+  PUBLIC_UPLOAD_MAX_BYTES,
+  PUBLIC_UPLOAD_RATE_LIMIT,
+  PUBLIC_UPLOAD_RATE_TTL_MS,
+} from './storage.constants';
 import { StorageService } from './storage.service';
 
 @ApiTags('Storage Routes')
@@ -34,7 +42,18 @@ export class StorageController {
   constructor(private readonly storageService: StorageService) {}
 
   @Post('upload/public')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: PUBLIC_UPLOAD_RATE_LIMIT,
+      ttl: PUBLIC_UPLOAD_RATE_TTL_MS,
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: PUBLIC_UPLOAD_MAX_BYTES, files: 1 },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -47,14 +66,18 @@ export class StorageController {
     summary: 'Upload público de arquivo para personalização de kit',
   })
   async uploadPublic(@UploadedFile() file: Express.Multer.File) {
-    return this.storageService.uploadFile('assets', file);
+    return this.storageService.uploadPublicFile(file);
   }
 
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @RolesDecorator(...USER_ROLES, ...SHOPKEEPER_ROLES, ...ADMIN_ROLES)
   @Post('upload')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: AUTH_UPLOAD_MAX_BYTES, files: 1 },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -89,6 +112,7 @@ export class StorageController {
   }
 
   @Get('files')
+  @Header('X-Content-Type-Options', 'nosniff')
   @ApiQuery({
     name: 'key',
     required: true,
@@ -115,13 +139,12 @@ export class StorageController {
         return 'image/webp';
       case 'gif':
         return 'image/gif';
-      case 'svg':
-        return 'image/svg+xml';
       case 'avif':
         return 'image/avif';
       case 'pdf':
         return 'application/pdf';
       default:
+        // SVG e demais tipos são servidos como download opaco (evita XSS).
         return 'application/octet-stream';
     }
   }
