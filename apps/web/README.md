@@ -1,14 +1,24 @@
-# Memorinhas — Frontend
+# Memorinhas — Web
 
-Aplicação React do Memorinhas: vitrine pública, painel do lojista e painel administrativo.
+Aplicação React do Memorinhas: vitrine pública, painel do lojista e painel administrativo. Uma instalação atende **uma única loja** (ADR-001); não há seletor ou troca de loja.
 
 ## Pré-requisitos
 
-- Node.js 20+
+- Node.js 22+ (20+ mínimo)
 - npm
-- Backend rodando (veja [../backend/README.md](../backend/README.md))
+- API rodando (veja [../api/README.md](../api/README.md))
 
 ## Como rodar
+
+Na raiz do monorepo:
+
+```bash
+npm install
+cp apps/web/.env.example apps/web/.env
+npm run dev:web
+```
+
+Ou dentro de `apps/web`:
 
 ```bash
 cp .env.example .env
@@ -72,5 +82,23 @@ src/
 | Área | Prefixo | Exemplos |
 | ---- | ------- | -------- |
 | Pública | `/` | `/`, `/produtos`, `/customizar` |
-| Lojista | `/lojista` | `/lojista/pedidos`, `/lojista/produtos` |
-| Admin | `/admin` | `/admin/lojas`, `/admin/usuarios` |
+| Lojista | `/lojista` | `/lojista/pedidos`, `/lojista/produtos`, `/lojista/loja` |
+| Admin | `/admin` | `/admin/loja`, `/admin/usuarios` |
+
+O link antigo `/admin/lojas` redireciona para `/admin/loja`.
+
+## Autenticação
+
+- Sessão em Zustand persistida em `localStorage` (`auth-storage`), somente com `token` e `user`.
+- O login do lojista valida o vínculo com a loja via `GET /auth/store` antes de gravar a sessão.
+- Troca obrigatória de senha e recuperação são tratadas pelos painéis `lojista` e `admin`.
+
+## Deploy
+
+O deploy é feito no Firebase Hosting:
+
+```bash
+npm run deploy
+```
+
+O `firebase.json` publica `dist` e reescreve todas as rotas para `index.html`. Em produção, configure `VITE_API_URL=https://api.memorinhas.com` no build.
