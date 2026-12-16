@@ -10,6 +10,12 @@ import { useCartStore } from '@/store/use-cart-store';
 import {
   uploadToStoragePublic,
 } from '@/lib/storage-upload';
+import {
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_FORMATS_LABEL,
+  PUBLIC_UPLOAD_LIMIT_LABEL,
+  uploadSizeError,
+} from '@/constants/upload';
 import { toast } from '@/lib/toast';
 import type { Product } from '@/types/api';
 
@@ -93,8 +99,20 @@ const CustomizerPage = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
+
+    const validFiles = files.filter((file) => {
+      const error = uploadSizeError(file, 'public');
+      if (error) toast(error);
+      return !error;
+    });
+
+    if (!validFiles.length) {
+      e.target.value = '';
+      return;
+    }
+
     const room = Math.max(kitSize - photos.length, 0);
-    const accepted = files.slice(0, room);
+    const accepted = validFiles.slice(0, room);
     const newPhotos = accepted.map((file) => URL.createObjectURL(file));
     setPhotos((prev) => {
       setLastPhotoCount(prev.length);
@@ -174,7 +192,7 @@ const CustomizerPage = () => {
                 ref={fileInputRef}
                 className="hidden"
                 multiple
-                accept="image/*"
+                accept={IMAGE_UPLOAD_ACCEPT}
                 onChange={handleFileChange}
               />
               <div className="flex flex-col items-center">
@@ -186,6 +204,9 @@ const CustomizerPage = () => {
                 </h3>
                 <p className="text-body text-muted-foreground max-w-xs mx-auto">
                   Toque para selecionar imagens da sua galeria.
+                </p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  {IMAGE_UPLOAD_FORMATS_LABEL} · {PUBLIC_UPLOAD_LIMIT_LABEL}
                 </p>
               </div>
             </div>

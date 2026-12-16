@@ -59,6 +59,8 @@ Copie `.env.example` para `.env`:
 | `VITE_STORE_BRAND_URL` | Identificador da loja | `memorinhas` |
 | `VITE_APP_NAME` | Nome exibido no app | `Memorinhas` |
 | `VITE_PUBLIC_SITE_URL` | URL canônica do site (SEO) | `https://memorinhas-b26.web.app` |
+| `VITE_PUBLIC_UPLOAD_MAX_MB` | Limite do upload público (customizador) | `40` |
+| `VITE_AUTH_UPLOAD_MAX_MB` | Limite dos uploads autenticados (lojista/admin) | `40` |
 
 ## Estrutura
 

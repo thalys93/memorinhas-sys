@@ -11,6 +11,8 @@ import {
 } from '@/components/ui/accordion'
 import { RichTextEditor } from '@/components/rich-text-editor'
 import { useActiveProductTypes } from '@/hooks/queries'
+import { uploadSizeError } from '@/constants/upload'
+import { toast } from '@/lib/toast'
 import { ProductAttributesField } from './ProductAttributesField'
 import { ProductImagesField } from './ProductImagesField'
 import { ProductPriceTiersField } from './ProductPriceTiersField'
@@ -34,7 +36,12 @@ export function ProductForm({ value, onChange, disabled }: ProductFormProps) {
 
   const addFiles = (files: FileList | null) => {
     if (!files?.length) return
-    const nextFiles = Array.from(files)
+    const nextFiles = Array.from(files).filter((file) => {
+      const error = uploadSizeError(file, 'authenticated')
+      if (error) toast(error)
+      return !error
+    })
+    if (!nextFiles.length) return
     const nextPreviews = nextFiles.map((f) => URL.createObjectURL(f))
     patch({
       pendingFiles: [...value.pendingFiles, ...nextFiles],

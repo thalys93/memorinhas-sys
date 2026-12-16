@@ -1,4 +1,5 @@
 import { env } from '@/constants/env';
+import { assertUploadSize } from '@/constants/upload';
 import { storageService } from '@/services/storage.service';
 
 export function buildStorageSlug(name: string, id: string): string {
@@ -18,6 +19,7 @@ export async function uploadToStorage(
   folder: string,
   filename?: string,
 ): Promise<string> {
+  assertUploadSize(file, 'authenticated');
   const { storageKey } = await storageService.upload(file, folder, filename);
   return storageKey;
 }
@@ -27,6 +29,7 @@ export function isStorageKey(value?: string | null): value is string {
 }
 
 export async function uploadToStoragePublic(file: File): Promise<string> {
+  assertUploadSize(file, 'public');
   const { storageKey } = await storageService.uploadPublic(file);
   return storageKey;
 }

@@ -6,13 +6,13 @@ function positiveInt(value: string | undefined, fallback: number): number {
 /** Limite do upload público usado pelo customizador (sem autenticação). */
 export const PUBLIC_UPLOAD_MAX_BYTES = positiveInt(
   process.env.PUBLIC_UPLOAD_MAX_BYTES,
-  10 * 1024 * 1024,
+  40 * 1024 * 1024,
 );
 
 /** Limite do upload autenticado (painéis). */
 export const AUTH_UPLOAD_MAX_BYTES = positiveInt(
   process.env.AUTH_UPLOAD_MAX_BYTES,
-  20 * 1024 * 1024,
+  40 * 1024 * 1024,
 );
 
 /** Requisições por IP permitidas no upload público dentro da janela. */

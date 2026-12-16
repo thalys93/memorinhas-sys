@@ -132,8 +132,8 @@ src/
 - `POST /storage/upload/public` (customizador, sem login):
   - aceita somente PNG, JPEG, WebP, GIF e AVIF;
   - valida extensão, MIME declarado e assinatura real do arquivo;
-  - limite padrão de 10 MB e 10 requisições/min por IP.
-- `POST /storage/upload` (autenticado): mesmos formatos + PDF, limite padrão de 20 MB.
+  - limite padrão de 40 MB e 10 requisições/min por IP.
+- `POST /storage/upload` (autenticado): mesmos formatos + PDF, limite padrão de 40 MB.
 - SVG, HTML, executáveis e arquivos com conteúdo divergente do MIME são rejeitados.
 - `GET /storage/files` envia `X-Content-Type-Options: nosniff`; tipos não reconhecidos são servidos como `application/octet-stream`.
 
@@ -157,8 +157,8 @@ Copie `.env.example` para `.env`. Principais:
 | `STORAGE_DRIVER` | `s3` ou `local` | `s3` |
 | `UPLOAD_DIR` | Diretório do storage local | `./uploads` |
 | `AWS_*` | Endpoint, bucket e credenciais S3/Floci | ver `.env.example` |
-| `PUBLIC_UPLOAD_MAX_BYTES` | Limite do upload público | `10485760` |
-| `AUTH_UPLOAD_MAX_BYTES` | Limite do upload autenticado | `20971520` |
+| `PUBLIC_UPLOAD_MAX_BYTES` | Limite do upload público | `41943040` |
+| `AUTH_UPLOAD_MAX_BYTES` | Limite do upload autenticado | `41943040` |
 | `PUBLIC_UPLOAD_RATE_LIMIT` | Requisições/min por IP no upload público | `10` |
 | `SYSTEM_ADMIN_*` | Admin criado no seed | — |
 

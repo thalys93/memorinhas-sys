@@ -18,6 +18,12 @@ import {
   DEFAULT_WHATSAPP_MESSAGE,
 } from '@/lib/store-contact'
 import { toast } from '@/lib/toast'
+import {
+  AUTH_UPLOAD_LIMIT_LABEL,
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_FORMATS_LABEL,
+  uploadSizeError,
+} from '@/constants/upload'
 import type { StoreContactSettings } from '@/types/api'
 import { DEFAULT_PAYMENT_METHODS } from '@/types/api'
 import { CitiesChipsInput } from '@/components/cities-chips-input'
@@ -64,6 +70,11 @@ export const StorePage = () => {
   }, [localPreviewUrl])
 
   const selectHeroFile = (file: File) => {
+    const error = uploadSizeError(file, 'authenticated')
+    if (error) {
+      toast(error)
+      return
+    }
     if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl)
     setPendingFile(file)
     setLocalPreviewUrl(URL.createObjectURL(file))
@@ -208,7 +219,7 @@ export const StorePage = () => {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_UPLOAD_ACCEPT}
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
@@ -244,6 +255,9 @@ export const StorePage = () => {
                       Preview local — será enviada ao salvar
                     </p>
                   ) : null}
+                  <p className="text-center text-xs text-muted-foreground">
+                    {IMAGE_UPLOAD_FORMATS_LABEL} · {AUTH_UPLOAD_LIMIT_LABEL}
+                  </p>
                   <Button
                     type="button"
                     variant="outline"

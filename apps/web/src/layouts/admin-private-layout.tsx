@@ -32,6 +32,12 @@ import { NavItem } from '@/subdomains/shopkeeper/components/NavItem';
 import { isStorageKey, resolveStorageUrl, uploadToStorage } from '@/lib/storage-upload';
 import { storageService } from '@/services/storage.service';
 import { toast } from '@/lib/toast';
+import {
+  AUTH_UPLOAD_LIMIT_LABEL,
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_FORMATS_LABEL,
+  uploadSizeError,
+} from '@/constants/upload';
 import { getInitials } from '@/lib/user-display';
 import { ChangePasswordForm } from '@/subdomains/shared/components/ChangePasswordForm';
 
@@ -123,6 +129,11 @@ function AdminPrivateLayout() {
   };
 
   const selectAvatarFile = (file: File) => {
+    const error = uploadSizeError(file, 'authenticated');
+    if (error) {
+      toast(error);
+      return;
+    }
     if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
     setPendingFile(file);
     setLocalPreviewUrl(URL.createObjectURL(file));
@@ -309,7 +320,7 @@ function AdminPrivateLayout() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_UPLOAD_ACCEPT}
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -354,6 +365,9 @@ function AdminPrivateLayout() {
                 <Upload size={14} className="mr-2" />
                 {showAvatar ? 'Trocar foto' : 'Escolher foto'}
               </Button>
+              <p className="text-xs text-muted-foreground">
+                {IMAGE_UPLOAD_FORMATS_LABEL} · {AUTH_UPLOAD_LIMIT_LABEL}
+              </p>
             </div>
             <div className="space-y-2">
               <Label className="text-sm text-muted-foreground">Nome</Label>

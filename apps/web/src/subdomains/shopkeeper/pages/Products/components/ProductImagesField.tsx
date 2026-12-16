@@ -9,6 +9,11 @@ import {
   type CarouselApi,
 } from '@/components/ui/carousel'
 import { resolveStorageUrl } from '@/lib/storage-upload'
+import {
+  AUTH_UPLOAD_LIMIT_LABEL,
+  IMAGE_UPLOAD_ACCEPT,
+  IMAGE_UPLOAD_FORMATS_LABEL,
+} from '@/constants/upload'
 import { cn } from '@/lib/utils'
 
 type ProductImagesFieldProps = {
@@ -107,6 +112,9 @@ export function ProductImagesField({
             <Upload size={28} strokeWidth={1.5} />
             <span className="text-sm font-medium">Adicionar imagens</span>
             <span className="text-xs">Clique ou arraste imagens para cá</span>
+            <span className="text-[11px] text-muted-foreground/80 px-4">
+              {IMAGE_UPLOAD_FORMATS_LABEL} · {AUTH_UPLOAD_LIMIT_LABEL}
+            </span>
           </button>
         ) : (
           <>
@@ -197,14 +205,15 @@ export function ProductImagesField({
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Clique em Adicionar ou arraste imagens para cá.
+          Clique em Adicionar ou arraste imagens para cá.{' '}
+          {IMAGE_UPLOAD_FORMATS_LABEL} · {AUTH_UPLOAD_LIMIT_LABEL}.
         </p>
       )}
 
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={IMAGE_UPLOAD_ACCEPT}
         multiple
         className="hidden"
         onChange={(e) => {
